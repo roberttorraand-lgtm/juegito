@@ -643,6 +643,19 @@ function withAlphaScale(k, fn) {
   try { c.globalAlpha = 1; fn(); } finally { delete c.globalAlpha; _GA.set.call(c, 1); }
 }
 
+// a freshly extracted E.G.O weapon, floating and glowing (story actor kind 'egoitem')
+function egoItemDraw(x, y, o, t) {
+  const age = (performance.now() - (o.born || (o.born = performance.now()))) / 1000;
+  const pop = Math.min(1, age * 2.5), bob = Math.sin(t / 300) * 2;
+  const col = o.col || '#ffd060', sc = (o.scale || 2) * (0.4 + 0.6 * pop);
+  light(x, y - 10 + bob, 26 * pop, 26 * pop, col, 0.35, 4);
+  for (let i = 0; i < 6; i++) {
+    const an = t / 600 + i * 1.05, r = 12 + Math.sin(t / 200 + i) * 2;
+    px(x + Math.cos(an) * r, y - 10 + bob + Math.sin(an) * r * 0.5, i % 2 ? '#ffffff' : col);
+  }
+  egoIcon(o.icon || 'blade', x, y - 10 + bob, sc, col);
+}
+
 function smoothActor(a, now) {
   const fresh = !a._sm;
   const S = a._sm || (a._sm = { ox: a.ox || 0, oy: a.oy || 0, tilt: a.tilt || 0, fs: a.face || 1, rot: (a.ego && a.ego.rot) || 0, v: {}, t: now });
@@ -764,7 +777,7 @@ function render(t) {
     drawWide(() => (BG[G.s.bg] || BG.black)(G.s, t), G.s.bg);
     if (G.mode === 'combat' && CB.cine) cineBackdrop(t);
     // combat: back to front by depth; story: monsters behind, then Gonza, Lobelto in front
-    const STORY_ORDER = ['corrupted', 'skel1', 'skel2', 'gonza', 'lobelto'];
+    const STORY_ORDER = ['corrupted', 'machine', 'skel1', 'skel2', 'gonza', 'lobelto'];
     const order = G.mode === 'combat'
       ? Object.keys(G.actors).sort((a, b) => (CB.cine && CB.cine.ids && CB.cine.front !== false ? (a === CB.cine.ids[0]) - (b === CB.cine.ids[0]) : 0) || G.actors[a].y - G.actors[b].y)
       : [...STORY_ORDER, ...Object.keys(G.actors).filter(k => !STORY_ORDER.includes(k))];
@@ -774,7 +787,7 @@ function render(t) {
       // E.G.O cinematics show only the duel
       if (G.mode === 'combat' && CB.cine && CB.cine.ids && !CB.cine.ids.includes(id)) continue;
       const talk = G.s.typing && G.s.speaker === id;
-      const enemyDraw = { corrupted, machine: egoMachine, operator, cableskel: cableSkel, wellcheers: wellCheers }[a.kind];
+      const enemyDraw = { corrupted, machine: egoMachine, operator, cableskel: cableSkel, wellcheers: wellCheers, egoitem: egoItemDraw }[a.kind];
       if (!enemyDraw) blendPose(a, now, t);
       // a fighter holding an E.G.O weapon moves through springs (smoothActor):
       // V is what gets drawn, the raw ox/oy/tilt/face are only its targets

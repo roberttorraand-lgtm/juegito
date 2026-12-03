@@ -260,6 +260,7 @@ function startCombat(cfg) {
     G.actors[u.id] = {
       x: u.bx, y: u.by, face: u.team === 'ally' ? 1 : -1, scale: u.scale, combat: true,
       hat: u.hat, armless: u.armless, bandaged: u.bandaged, kind: u.kind, item: u.gun ? 'pistol' : null, seed: CB.all.indexOf(u),
+      ...gearOf(u),
     };
   }
   CB.tut = cfg.tutorial ? { i: 0 } : null;
@@ -588,6 +589,10 @@ const cspd = () => (G.mode === 'combat' && !CB.cine ? CFG.combatSpeed || 1 : 1);
 const slowMo = () => (CB.slowUntil && performance.now() < CB.slowUntil ? 2.2 : 1);
 const wait = (ms) => (CB.instant ? Promise.resolve() : delay(ms * slowMo() / cspd()));
 const actorOf = (u) => G.actors[u.id];
+// The gear they carry for good from the end of episode 2: Lobelto's baton
+// and improvised bag, Gonza's fluorescent light (his pistol he already had).
+const GEAR = { lobelto: { item: 'baton', bag: true }, gonza: { glow: true } };
+const gearOf = (u) => (u.team === 'ally' && SAVE.get('done_ep2_s2') ? GEAR[u.id] || {} : {});
 const dirTo = (A, B) => (Math.sign((actorOf(B) || B).x - (actorOf(A) || A).x) || 1);
 function chest(u) {
   const a = actorOf(u) || { x: u.bx, y: u.by };

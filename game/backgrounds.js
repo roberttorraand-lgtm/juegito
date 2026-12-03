@@ -1268,8 +1268,31 @@ function drawCorridor() {
   for (const x of [40, 150, 284]) { rect(x, 30, 8, 5, '#2a1a14'); }
 }
 
+// Episode 3: the containment door of O-05-08 at the end of the corridor.
+// Orange light leaks under it and pulses with the machine's slow beat;
+// open, it shows the lit cell.
+function drawCellDoor(s, t) {
+  const p = 0.75 + 0.25 * Math.sin(t / 260), x = W - 30;
+  rect(x - 3, 60, 33, 75, '#202028'); rect(x - 3, 60, 33, 2, '#3a3a46');
+  if (s.cellDoor === 'open') {
+    rect(x, 64, 30, 68, '#2a1608');
+    light(x + 15, 110, 40, 40, '#ff9a30', 0.4 * p, 4);
+    for (let i = 0; i < 4; i++) rect(x + 4 + i * 6, 118 - (i % 2) * 6, 3, 14 + (i % 2) * 6, '#3a2410');
+  } else {
+    rect(x, 64, 30, 68, '#16161c'); rect(x, 64, 2, 68, '#2a2a34'); rect(x + 14, 64, 1, 68, '#0c0c10');
+    for (let i = 0; i < 5; i++) rect(x + 4, 74 + i * 11, 22, 1, '#24242c');
+    rect(x + 2, 130, 28, 2, '#ffa030');
+    light(x + 15, 133, 44, 10, '#ff9a30', 0.35 * p, 4);
+    light(x + 15, 137, 80, 14, '#ff7a20', 0.12 * p, 4);
+  }
+  rect(x + 3, 52, 24, 7, '#2a2410'); rect(x + 3, 52, 24, 1, '#6a5a28');
+  pixText('O-05-08', x + 3, 53, '#ffd060');
+  if (Math.floor(t / 500) % 2) px(x + 28, 55, '#ff6a30');
+}
+
 BG.corridor = (s, t) => {
   blit(layer('corridor', drawCorridor));
+  if (s.cellDoor) drawCellDoor(s, t);
   for (const [x, k] of [[40, 1], [150, 2], [284, 3]]) {
     const on = hash(Math.floor(t / 120) + k * 31) > 0.1;
     rect(x + 1, 31, 6, 3, on ? '#ff7a3a' : '#4a2010');
@@ -1300,6 +1323,7 @@ BG.corridor = (s, t) => {
 const DARK_LIGHTS = {
   reception: (s) => (s._lamp ? [[252, 24, 34]] : []),
   hallway: (s) => (s._lamps || []).map(([x, y]) => [x, y, 26]),
+  corridor: (s) => (s.cellDoor ? [[W - 15, 128, s.cellDoor === 'open' ? 50 : 34]] : []),
   breakroom: (s) => [[164, 101, 30], ...(s._tube ? [[160, 12, 60]] : [])],
 };
 let _darkC = null;
@@ -1322,6 +1346,7 @@ function drawDarkness(s, t) {
   const beams = [], glows = [];
   for (const id in G.actors) {
     const a = G.actors[id];
+    if (a && a.kind === 'egoitem') { hole(a.x, a.y - 10, 30, 0.8); continue; }   // an extracted E.G.O shines through
     if (!a || (a.kind && a.kind !== 'fig')) continue;
     const sc = (a.scale || 1) * (a.hat === 'cap' ? 0.86 : 1);
     hole(a.x, a.y - 16 * sc, 13 * sc + 6, 0.45);   // keep the characters readable

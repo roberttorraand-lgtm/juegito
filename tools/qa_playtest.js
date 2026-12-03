@@ -141,6 +141,17 @@ const note = (m) => { issues.push(m); console.log('ISSUE:', m); };
   if (!(await ev(() => G.mode === 'hub'))) note('Escape mid-scene did not return to hub');
   // mid-scene escape should leave no dark layer / text box
   if (await ev(() => !document.getElementById('box').classList.contains('hidden'))) note('text box still visible in hub after Escape');
+  // end of episode 2, then episode 3: the machine fight and the gacha unlock
+  r = await playScene('ep2_s2', true);
+  if (r.mode !== 'hub') note('after ep2_s2 (end of episode 2) did not return to hub: ' + JSON.stringify(r));
+  if (!(await ev(() => episodeOpen(EPISODES[2])))) note('episode 3 not unlocked after finishing episode 2');
+  if (await ev(() => unlocked('gacha') && !CFG.devUnlock)) note('gacha unlocked before episode 3');
+  r = await playScene('ep3_s1', false);
+  if (!(r.sc === 'ep3_s2')) note('after ep3_s1 the next scene did not start automatically: ' + JSON.stringify(r));
+  r = await playScene('ep3_s2', false);
+  if (r.mode !== 'hub') note('after ep3_s2 (end of episode 3) did not return to hub: ' + JSON.stringify(r));
+  if (!(await ev(() => !!SAVE.get('unlock_gacha')))) note('gacha not unlocked after episode 3');
+  await shot('hub_after_ep3');
 
   // ---------- combat: full games against every enemy, UI driven ----------
   for (const en of ['tut_skeletons', 'corrupted', 'machine', 'operator']) {
