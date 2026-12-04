@@ -296,6 +296,40 @@ const MOVES = {
   ],
   'Esquivar y gritar': null, // evade + counter: generic counter
 
+  // -------- Lobelto with the baton (Mejoras): swings that use its reach
+  'Porrazo': [
+    [{ pose: 'cock', x: -3, tilt: -0.12, ms: 75, sfx: W_ },
+     { pose: 'hook', x: 14, tilt: 0.18, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: -2.4, a1: 0.5, sy: 0.7, col: '#e8e0d0', th: 3 }), hitFx(1)) },
+     { pose: 'follow', x: 15, ms: 80 }],
+    [{ pose: 'spin', x: 4, tilt: -0.06, ms: 55, sfx: W_ },
+     { pose: 'sweep', x: 15, tilt: 0.1, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: 2.6, a1: -0.6, sy: 0.5, col: '#e8e0d0', th: 3 }), hitFx(1)) },
+     { ms: 80 }],
+  ],
+  'Golpe al patrón': [
+    // he has learned how they swing: a step back to let it pass, then a crack to the jaw
+    [{ pose: 'parry', x: -6, tilt: -0.12, ms: 110, fx: (c) => { const p = headPos(c.U); spawnAnim('text', p.x, p.y - 14, '¡TE LEO!', '#ffe060', 600); } },
+     { pose: 'coil', x: 2, sq: 0.1, ms: 50 },
+     { pose: 'uppercut', x: 15, y: -6, tilt: -0.1, ms: 30, ghost: 3, hit: 1, sfx: W_, fx: both(cut({ a0: 2.2, a1: -1.3, col: '#e8e0d0', th: 3, r: 12 }), hitFx(2, { dy: -6 })) },
+     { pose: 'air', y: -8, ms: 50 }, { pose: 'land', y: 0, ms: 70, fx: (c) => dust(c.U, 4) }],
+    [{ pose: 'cock', x: 6, tilt: -0.1, ms: 60 },
+     { pose: 'slashDown', x: 15, tilt: 0.16, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: -2.3, a1: 1.1, col: '#e8e0d0', th: 3 }), hitFx(1)) },
+     { ms: 90 }],
+  ],
+  'Paliza de porra': [
+    [{ pose: 'hook', x: 8, ms: 40, ghost: 1, sfx: W_, fx: both(cut({ a0: -2.2, a1: 0.4, sy: 0.6, col: '#e8e0d0', th: 2 }), tapFx()) },
+     { pose: 'sweep', x: 11, ms: 40, ghost: 1, fx: both(cut({ a0: 2.4, a1: -0.5, sy: 0.6, col: '#e8e0d0', th: 2 }), tapFx({ dy: -4 })) },
+     { pose: 'hook', x: 14, tilt: 0.14, ms: 30, ghost: 3, hit: 1, fx: hitFx(1) },
+     { ms: 50 }],
+    [{ pose: 'spin', x: 10, ms: 45, ghost: 2, sfx: W_ },
+     { pose: 'sweep', x: 16, tilt: 0.1, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: 2.7, a1: -0.8, sy: 0.4, r: 14, col: '#e8e0d0', th: 4 }), hitFx(1)) },
+     { ms: 50 }],
+    [{ pose: 'coil', x: 6, sq: 0.14, ms: 70 },
+     { pose: 'overhead', x: 10, y: -18, tilt: -0.16, sq: -0.1, ms: 110, ghost: 2, sfx: W_ },
+     { pose: 'smash', x: 17, y: 0, tilt: 0.18, sq: 0.18, ms: 30, ghost: 3, hit: 1, stop: 120, fx: both(cut({ a0: -2.0, a1: 1.3, col: '#ffffff', th: 5, r: 14 }), hitFx(3), slam()) },
+     { sq: 0, ms: 110 }],
+  ],
+  'Bloqueo con porra': null, // block + counter: generic counter
+
   // -------- Gonza (kicks and a shaky pistol)
   'Patada lateral': [
     [{ pose: 'knee', x: 0, ms: 70 },

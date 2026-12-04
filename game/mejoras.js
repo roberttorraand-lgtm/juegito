@@ -6,8 +6,9 @@
 //    Gonza:   bone structure, skin, a weapon, an E.G.O weapon, legs
 //    Lobelto: bone structure, arm prosthesis, an E.G.O weapon,
 //             an E.G.O gift, the healthy arm
-//  Only the E.G.O weapon slot has items so far; the rest show what is
-//  installed now and wait for their upgrades.
+//  The E.G.O weapon slot takes weapons from the gacha; the gear slots
+//  (Lobelto's weapon and accessory, Gonza's accessory) take the field gear
+//  of episode 2; the rest show what is installed and wait for upgrades.
 // =====================================================================
 
 const CY = { cyan: '#3af0ff', mag: '#ff2a8a', yel: '#f0e040', dim: '#16303a', bg: '#05060c', ink: '#0a1018' };
@@ -26,6 +27,8 @@ const MOD_SLOTS = {
       stock: 'Pistola de bajo calibre', desc: 'El arma de mano. Los dados con bala gastan munición.' },
     { id: 'ego', label: 'ARMA E.G.O', side: 'R', anchor: [-6, -12], part: 'handB', ego: true,
       desc: 'Ultimate de un solo uso por combate. Cuesta Luz según su nivel de riesgo.' },
+    { id: 'accesorio', label: 'ACCESORIO', side: 'R', anchor: [-6, -10], part: 'handB', gear: true,
+      desc: 'Equipo de campo encontrado en la sucursal. Puedes llevarlo puesto o no.' },
   ],
   lobelto: [
     { id: 'regalo', label: 'REGALO E.G.O', side: 'L', anchor: [0, -29], part: 'head',
@@ -34,8 +37,12 @@ const MOD_SLOTS = {
       stock: 'Original', desc: 'Refuerzo del esqueleto: más vida y más aguante antes de quedar aturdido.' },
     { id: 'brazo', label: 'BRAZO SANO', side: 'L', anchor: [-5, -15], part: 'armB',
       stock: 'Original', desc: 'El brazo que le queda. Golpea con todo lo que tiene.' },
+    { id: 'accesorio', label: 'ACCESORIO', side: 'L', anchor: [-5, -9], part: 'torso', gear: true,
+      desc: 'Equipo de campo encontrado en la sucursal. Puedes llevarlo puesto o no.' },
     { id: 'protesis', label: 'PRÓTESIS', side: 'R', anchor: [3, -17], part: 'stump',
       stock: 'Ninguna · muñón vendado', desc: 'Sustituye el brazo perdido por un implante. Abre nuevos ataques.' },
+    { id: 'arma', label: 'ARMA', side: 'R', anchor: [-7, -11], part: 'handB', gear: true,
+      desc: 'Lo que empuña con su única mano. Un arma cambia todas sus habilidades.' },
     { id: 'ego', label: 'ARMA E.G.O', side: 'R', anchor: [-6, -12], part: 'handB', ego: true,
       desc: 'Ultimate de un solo uso por combate. Cuesta Luz según su nivel de riesgo.' },
   ],
@@ -130,7 +137,12 @@ function holoBody(who, cx, fy, s, t, hot) {
 // ---------------------------------------------------------------------
 //  Screen
 // ---------------------------------------------------------------------
+const gearFor = (who, slot) => Object.keys(GEAR_ITEMS).filter(k => GEAR_ITEMS[k].who === who && GEAR_ITEMS[k].slot === slot);
 function modState(who, slot) {
+  if (slot.gear) {
+    const k = gearFor(who, slot.id).find(gearOn);
+    return k ? { name: GEAR_ITEMS[k].name, col: '#a8e0c0' } : null;
+  }
   if (slot.ego) {
     const w = EGO_BY_ID[W$.equip()[who]];
     return w ? { name: w.name, col: egoCol(w), risk: w.risk } : null;
@@ -171,7 +183,7 @@ function drawPecadores(t) {
     if (on) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 200); rect(x + 30, y + 30, 22, 2, CY.mag); ctx.globalAlpha = 1; }
   });
   txt('SUJETOS', 8, 124, '#4a7a88', 7);
-  txt(`${MOD_SLOTS[PEC.sel].filter(s => modState(PEC.sel, s)).length}/5 RANURAS`, 8, 133, CY.cyan, 7);
+  txt(`${MOD_SLOTS[PEC.sel].filter(s => modState(PEC.sel, s)).length}/${MOD_SLOTS[PEC.sel].length} RANURAS`, 8, 133, CY.cyan, 7);
 
   // ---- hologram and slots
   const slots = MOD_SLOTS[PEC.sel];
@@ -183,9 +195,12 @@ function drawPecadores(t) {
   const Q = holoBody(PEC.sel, 143, 146, 3.4, t, hotPart);
   PEC.hoverSlot = null;
   const per = { L: 0, R: 0 };
+  const cnt = { L: slots.filter(s => s.side === 'L').length, R: slots.filter(s => s.side === 'R').length };
   slots.forEach((sl) => {
     const i = per[sl.side]++;
-    const bx = sl.side === 'L' ? 72 : 168, by = 26 + i * (sl.side === 'L' ? 40 : 52), bw = 44, bh = 26;
+    // the boxes of a side share the height between the header and the nav bar
+    const step = Math.min(52, (124 - 26) / Math.max(1, cnt[sl.side] - 1));
+    const bx = sl.side === 'L' ? 72 : 168, by = 26 + i * step, bw = 44, bh = 26;
     const st = modState(PEC.sel, sl);
     const sel = PEC.slot === sl.id;
     const hv = hubHit(bx, by, bw, bh, () => { PEC.slot = sl.id; SFX.play('select'); });
@@ -225,6 +240,32 @@ function drawModDetail(sl, t) {
   if (sl.id === 'arma' && PEC.sel === 'gonza') { txt(`Balas: ${SAVE.get('ammo', AMMO_MAX)}/${AMMO_MAX}`, x + 5, yy + 6, CY.yel, 7); yy += 8; }
   yy += 6;
   rect(x + 5, yy - 4, w - 10, 1, CY.dim);
+  if (sl.gear) {
+    // field gear: click to wear it or leave it off
+    const items = gearFor(PEC.sel, sl.id);
+    if (!items.length || !gearOwned()) {
+      ['Nada por ahora.', 'Llegará con la historia.'].forEach((l, i) => txt(l, x + w / 2, yy + 8 + i * 8, '#4a7a88', 7, 'center'));
+      return;
+    }
+    items.forEach((k, i) => {
+      const g = GEAR_ITEMS[k], on = gearOn(k), ry = yy + i * 10;
+      const hv = hubHit(x + 3, ry, w - 6, 9, () => { setGear(k, !on); SFX.play(on ? 'select' : 'confirm'); });
+      rect(x + 3, ry, w - 6, 9, on ? '#0a2a1e' : hv ? '#0e2028' : '#0a141c');
+      rect(x + 3, ry, 2, 9, on ? '#5ae0a0' : '#3a5a66');
+      txtFit(g.name, x + 8, ry + 7, on ? '#ffffff' : '#8aa8b4', 7, w - 34);
+      txt(on ? 'ON' : 'OFF', x + w - 5, ry + 7, on ? '#5ae0a0' : '#4a7a88', 7, 'right');
+    });
+    let dy = yy + items.length * 10 + 6;
+    if (!items.includes('porra')) wrap(GEAR_ITEMS[items[0]].desc, w - 10, 7).slice(0, 4).forEach(ln => { txt(ln, x + 5, dy, '#6a8a96', 7); dy += 7; });
+    else {
+      dy += 3;
+      txt('HABILIDADES:', x + 5, dy, CY.yel, 7); dy += 8;
+      const pg = gearOn('porra') ? COMBAT_UNITS.lobelto.baton.pages : COMBAT_UNITS.lobelto.pages;
+      pg.forEach(p => { txtFit('· ' + p.name, x + 5, dy, '#c8dce4', 7, w - 10); dy += 7; });
+    }
+    txt('Clic para ponerlo / quitarlo', x + w / 2, y + h - 4, '#2a4a56', 6, 'center');
+    return;
+  }
   if (sl.ego) {
     // owned E.G.O weapons: click to equip / unequip
     const eq = W$.equip();

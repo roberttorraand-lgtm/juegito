@@ -25,6 +25,12 @@ function showHub() {
   hideAllOverlays();
   ui.hub.classList.add('hidden');
   Music.play(MUSIC_FOR.hub);
+  // the field gear of episode 2 arrives in Mejoras (also for saves that finished it before)
+  if (gearOwned() && !SAVE.get('gear_given')) {
+    SAVE.save({ gear_given: true });
+    G.notice = { text: '¡Nuevo equipamiento en Mejoras: porra, bolsa y luz fluorescente!', start: performance.now() };
+    SFX.play('light');
+  }
   const un = SAVE.get('pending_unlock');
   if (un) {
     SAVE.save({ pending_unlock: null });

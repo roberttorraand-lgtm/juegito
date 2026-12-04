@@ -142,7 +142,7 @@ function handle(st) {
       if (st.actors[k] === null) { delete G.actors[k]; continue; }
       // copy, so walking never edits the scene data (replays start in place),
       // and keep the pose blend so limbs glide into the new pose
-      const prev = G.actors[k], next = { ...st.actors[k] };
+      const prev = G.actors[k], next = G.scene && G.scene.ep >= 3 ? gearFilter(k, st.actors[k]) : { ...st.actors[k] };
       if (prev) for (const f of ['_pNow', '_pName', '_pFrom', '_pStart', '_pMs', 'flashUntil']) next[f] = prev[f];
       G.actors[k] = next;
     }

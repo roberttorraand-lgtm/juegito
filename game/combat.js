@@ -69,6 +69,15 @@ const COMBAT_UNITS = {
       { name: 'Ataque a ciegas', tier: 3, dice: [['blunt', 6, 9], ['blunt', 4, 7]] },
     ],
     defense: { name: 'Esquivar y gritar', tier: 0, dice: [['evade', 3, 6], ['counter', 2, 5]] },
+    // with the baton equipped (Mejoras) these replace his bare-handed pages
+    baton: {
+      pages: [
+        { name: 'Porrazo', tier: 1, dice: [['blunt', 4, 7], ['blunt', 3, 5]] },
+        { name: 'Golpe al patrón', tier: 2, dice: [['blunt', 5, 8], ['blunt', 4, 7]] },
+        { name: 'Paliza de porra', tier: 3, dice: [['blunt', 5, 8], ['blunt', 4, 6], ['blunt', 6, 10]] },
+      ],
+      defense: { name: 'Bloqueo con porra', tier: 0, dice: [['block', 4, 7], ['counter', 3, 6]] },
+    },
   },
   gonza: {
     id: 'gonza', name: 'GONZA', team: 'ally', maxHp: 65, maxSt: 16, speed: [3, 7], nDice: 1,
@@ -196,6 +205,8 @@ function makeUnit(t) {
   const u = { ...t, maxHp: hp, hp, st: t.maxSt, staggered: false, staggerTurns: 0, shield: 0 };
   if (t.team === 'ally') {
     if (t.gun) u.ammo = AMMO_MAX;
+    // a weapon from Mejoras changes the whole moveset
+    if (t.baton && gearOn('porra')) { u.pages = t.baton.pages; u.defense = t.baton.defense; }
     // the equipped E.G.O weapon: a one-use ultimate
     const eq = typeof W$ !== 'undefined' && EGO_BY_ID[W$.equip()[t.id]];
     u.ego = eq ? egoPage(eq) : null;
@@ -589,10 +600,40 @@ const cspd = () => (G.mode === 'combat' && !CB.cine ? CFG.combatSpeed || 1 : 1);
 const slowMo = () => (CB.slowUntil && performance.now() < CB.slowUntil ? 2.2 : 1);
 const wait = (ms) => (CB.instant ? Promise.resolve() : delay(ms * slowMo() / cspd()));
 const actorOf = (u) => G.actors[u.id];
-// The gear they carry for good from the end of episode 2: Lobelto's baton
-// and improvised bag, Gonza's fluorescent light (his pistol he already had).
-const GEAR = { lobelto: { item: 'baton', bag: true }, gonza: { glow: true } };
-const gearOf = (u) => (u.team === 'ally' && SAVE.get('done_ep2_s2') ? GEAR[u.id] || {} : {});
+// Field gear found in the branch, given at the end of episode 2. Each piece
+// sits in a Mejoras slot and can be worn or left off (worn by default).
+// look: what it changes on the figure.
+const GEAR_ITEMS = {
+  porra: { who: 'lobelto', slot: 'arma', name: 'Porra de defensa personal', look: { item: 'baton' },
+    desc: 'Encontrada en la sucursal. Con ella Lobelto pelea a porrazos: cambia todas sus habilidades.' },
+  bolsa: { who: 'lobelto', slot: 'accesorio', name: 'Bolsa improvisada', look: { bag: true },
+    desc: 'Cuerdas y tela de viejos trajes. Guarda informes y el botiquín para cambiar el vendaje.' },
+  luz: { who: 'gonza', slot: 'accesorio', name: 'Luz fluorescente', look: { glow: true },
+    desc: 'Una luz de emergencia, tal vez para apagones. Alumbra la oscuridad a su alrededor.' },
+};
+const gearOwned = () => !!SAVE.get('done_ep2_s2');
+const gearOn = (id) => gearOwned() && !SAVE.get('gear_off', {})[id];
+function setGear(id, on) {
+  const off = { ...SAVE.get('gear_off', {}) };
+  if (on) delete off[id]; else off[id] = true;
+  SAVE.save({ gear_off: off });
+}
+function gearOf(u) {
+  const o = {};
+  if (u.team !== 'ally') return o;
+  for (const k in GEAR_ITEMS) if (GEAR_ITEMS[k].who === u.id && gearOn(k)) Object.assign(o, GEAR_ITEMS[k].look);
+  return o;
+}
+// what a story actor shows when a piece is left off (only from episode 3 on)
+function gearFilter(id, look) {
+  const out = { ...look };
+  for (const k in GEAR_ITEMS) {
+    const g = GEAR_ITEMS[k];
+    if (g.who !== id || gearOn(k) || !gearOwned()) continue;
+    for (const f in g.look) if (out[f] === g.look[f]) out[f] = f === 'item' ? null : false;
+  }
+  return out;
+}
 const dirTo = (A, B) => (Math.sign((actorOf(B) || B).x - (actorOf(A) || A).x) || 1);
 function chest(u) {
   const a = actorOf(u) || { x: u.bx, y: u.by };

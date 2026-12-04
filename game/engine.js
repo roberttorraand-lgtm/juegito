@@ -285,8 +285,10 @@ function figure(x, y, o, t) {
     ctx.restore();
   } else if (o.item === 'baton') {
     // a self-defence baton: rubber grip in the fist, black shaft pointing forward and down
+    // it carries on from the forearm, tipped up as in a real grip: hanging
+    // at rest, raised behind the head in a wind-up, level at the impact
     const [gx, gy] = hand, d = f > 0 ? 1 : -1;
-    const ang = o.batonUp ? -1.2 : 0.5;
+    const ang = o.batonUp ? -1.2 : Math.atan2(gy - sh, (gx - sx) * d) - 0.9;
     const ex = gx + d * Math.cos(ang) * 10, ey = gy + Math.sin(ang) * 10;
     line(gx - d * Math.cos(ang) * 2, gy - Math.sin(ang) * 2, gx, gy, '#5a3a2a', 2);
     line(gx, gy, ex, ey, '#1a1a22', 2);
