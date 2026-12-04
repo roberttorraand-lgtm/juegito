@@ -201,6 +201,41 @@ const parryFx = () => (c) => { const p = chest(c.U); fx('parry', p.x, p.y - 14, 
 //  fx(c), sfx, stop (hit-stop ms).
 // ---------------------------------------------------------------------
 const W_ = 'whoosh';
+
+// ---- baton helpers: a smear that follows the real tip of the baton, and
+// the crack of steel on a body
+const batSwing = (ms = 260) => (c) => fx('batTrail', 0, 0, ms, { a: c.a, pts: [] });
+const batHit = (power, word, o = {}) => (c) => {
+  impactAt(c, Math.max(power, c.power), o);
+  const tip = c.a._batTip ? toWorld(c.a, c.a._batTip.x, c.a._batTip.y) : c.c;
+  fx('star', tip.x, tip.y, 180, { r: 7 + power * 2, col: '#ffffff', rot: Math.random() * TAU, n: 4 });
+  sparks(tip.x, tip.y, 3 + power * 2, ['#e8eef4', '#ffffff', '#a82838'], c.dir, 2.2);
+  if (word) fx('onoma', c.c.x + c.dir * 4, c.c.y - 16 + (o.dy || 0), 520, { text: word, col: '#e8eef4', size: 10 + power * 2, rot: -0.15 * c.dir });
+};
+Object.assign(FX_DRAW, {
+  batTrail(f, k) {
+    const a = f.a;
+    if (a && a._batTip && a._batGrip) {
+      const t = toWorld(a, a._batTip.x, a._batTip.y), g = toWorld(a, a._batGrip.x, a._batGrip.y);
+      const last = f.pts[f.pts.length - 1];
+      if (!last || Math.hypot(last.x - t.x, last.y - t.y) > 0.5) f.pts.push({ x: t.x, y: t.y, gx: g.x, gy: g.y, t: performance.now() });
+    }
+    const now = performance.now(), life = 140;
+    f.pts = f.pts.filter(p => now - p.t < life);
+    if (f.pts.length < 2) return;
+    const op = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 1; i < f.pts.length; i++) {
+      const p0 = f.pts[i - 1], p1 = f.pts[i], q = 1 - (now - p1.t) / life;
+      ctx.globalAlpha = 0.35 * q;
+      poly([[p0.gx + (p0.x - p0.gx) * 0.45, p0.gy + (p0.y - p0.gy) * 0.45], [p0.x, p0.y], [p1.x, p1.y], [p1.gx + (p1.x - p1.gx) * 0.45, p1.gy + (p1.y - p1.gy) * 0.45]], '#c0c8d4');
+      ctx.globalAlpha = 0.85 * q;
+      line(p0.x, p0.y, p1.x, p1.y, '#ffffff', 1);
+    }
+    ctx.globalCompositeOperation = op;
+    ctx.globalAlpha = 1;
+  },
+});
 const MOVES = {
   // -------- generic, by die type (cycled by coin)
   slash: [
@@ -296,39 +331,57 @@ const MOVES = {
   ],
   'Esquivar y gritar': null, // evade + counter: generic counter
 
-  // -------- Lobelto with the baton (Mejoras): swings that use its reach
+  // -------- Lobelto with the baton (Mejoras): its own stances and swings.
+  // frame.bat is the baton's angle (0 forward, -1.57 up, 3.14 back).
   'Porrazo': [
-    [{ pose: 'cock', x: -3, tilt: -0.12, ms: 75, sfx: W_ },
-     { pose: 'hook', x: 14, tilt: 0.18, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: -2.4, a1: 0.5, sy: 0.7, col: '#e8e0d0', th: 3 }), hitFx(1)) },
-     { pose: 'follow', x: 15, ms: 80 }],
-    [{ pose: 'spin', x: 4, tilt: -0.06, ms: 55, sfx: W_ },
-     { pose: 'sweep', x: 15, tilt: 0.1, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: 2.6, a1: -0.6, sy: 0.5, col: '#e8e0d0', th: 3 }), hitFx(1)) },
-     { ms: 80 }],
+    // a twirl in the hand, a step in and a diagonal chop onto the shoulder
+    [{ pose: 'bGuard', x: -2, bat: -1.4, ms: 50 },
+     { bat: -1.4 - 3.14, ms: 45, sfx: W_ },
+     { bat: -1.4 - 6.28, ms: 45 },
+     { pose: 'bHigh', x: 6, bat: -2.5, tilt: -0.1, ms: 70, fx: batSwing() },
+     { pose: 'bChop', x: 16, bat: 0.75, tilt: 0.16, ms: 30, ghost: 2, hit: 1, fx: batHit(1, '¡PAF!') },
+     { pose: 'bChop', x: 17, bat: 1.05, ms: 80 }],
+    // the backhand back across the ribs
+    [{ pose: 'bBackWind', x: 12, bat: 3.0, tilt: -0.08, ms: 70, fx: batSwing() },
+     { pose: 'bBackhand', x: 17, bat: -0.35, tilt: 0.12, ms: 30, ghost: 2, hit: 1, fx: batHit(1, null, { dy: 4 }) },
+     { pose: 'bBackhand', x: 18, bat: -0.6, ms: 80 }],
   ],
   'Golpe al patrón': [
-    // he has learned how they swing: a step back to let it pass, then a crack to the jaw
-    [{ pose: 'parry', x: -6, tilt: -0.12, ms: 110, fx: (c) => { const p = headPos(c.U); spawnAnim('text', p.x, p.y - 14, '¡TE LEO!', '#ffe060', 600); } },
-     { pose: 'coil', x: 2, sq: 0.1, ms: 50 },
-     { pose: 'uppercut', x: 15, y: -6, tilt: -0.1, ms: 30, ghost: 3, hit: 1, sfx: W_, fx: both(cut({ a0: 2.2, a1: -1.3, col: '#e8e0d0', th: 3, r: 12 }), hitFx(2, { dy: -6 })) },
-     { pose: 'air', y: -8, ms: 50 }, { pose: 'land', y: 0, ms: 70, fx: (c) => dust(c.U, 4) }],
-    [{ pose: 'cock', x: 6, tilt: -0.1, ms: 60 },
-     { pose: 'slashDown', x: 15, tilt: 0.16, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: -2.3, a1: 1.1, col: '#e8e0d0', th: 3 }), hitFx(1)) },
-     { ms: 90 }],
+    // guard up, reads the blow, slips aside, drives the tip into the gut
+    [{ pose: 'bGuard', x: -2, bat: -1.45, tilt: -0.06, ms: 90, fx: (c) => { const p = headPos(c.U); spawnAnim('text', p.x, p.y - 14, '¡TE LEO!', '#ffe060', 600); } },
+     { pose: 'bGuard', x: -9, y: -3, bat: -1.3, tilt: -0.14, ms: 60, ghost: 2, sfx: 'evade' },
+     { pose: 'bGuard', x: -6, y: 0, bat: -0.3, ms: 40, fx: batSwing(200) },
+     { pose: 'bThrust', x: 20, bat: 0, tilt: 0.12, sq: -0.04, ms: 30, ghost: 3, hit: 1, fx: batHit(1, '¡TOC!', { dy: 4 }) },
+     { pose: 'bThrust', x: 18, bat: 0.1, sq: 0, ms: 70 }],
+    // and comes up under the jaw
+    [{ pose: 'bLowSweep', x: 12, bat: 1.2, sq: 0.1, ms: 60, fx: batSwing() },
+     { pose: 'bRise', x: 16, y: -7, bat: -1.25, tilt: -0.1, sq: -0.06, ms: 30, ghost: 3, hit: 1, sfx: W_, fx: batHit(2, '¡CLONK!', { dy: -8 }) },
+     { pose: 'bRise', y: -10, bat: -1.5, ms: 60 }, { pose: 'land', y: 0, sq: 0, ms: 70, fx: (c) => dust(c.U, 4) }],
   ],
   'Paliza de porra': [
-    [{ pose: 'hook', x: 8, ms: 40, ghost: 1, sfx: W_, fx: both(cut({ a0: -2.2, a1: 0.4, sy: 0.6, col: '#e8e0d0', th: 2 }), tapFx()) },
-     { pose: 'sweep', x: 11, ms: 40, ghost: 1, fx: both(cut({ a0: 2.4, a1: -0.5, sy: 0.6, col: '#e8e0d0', th: 2 }), tapFx({ dy: -4 })) },
-     { pose: 'hook', x: 14, tilt: 0.14, ms: 30, ghost: 3, hit: 1, fx: hitFx(1) },
+    // a flurry of short forehand / backhand cracks, faster and faster
+    [{ pose: 'bFlick', x: 8, bat: -0.7, ms: 40, fx: batSwing(400) },
+     { pose: 'bChop', x: 10, bat: 0.8, ms: 34, fx: tapFx({ dy: -4 }) },
+     { pose: 'bFlick', x: 12, bat: -0.8, ms: 30, fx: tapFx({ dy: 2 }) },
+     { pose: 'bChop', x: 13, bat: 0.9, ms: 26, fx: tapFx({ dy: -6 }) },
+     { pose: 'bBackhand', x: 15, bat: -0.4, tilt: 0.12, ms: 30, ghost: 2, hit: 1, fx: batHit(1) },
      { ms: 50 }],
-    [{ pose: 'spin', x: 10, ms: 45, ghost: 2, sfx: W_ },
-     { pose: 'sweep', x: 16, tilt: 0.1, ms: 30, ghost: 3, hit: 1, fx: both(cut({ a0: 2.7, a1: -0.8, sy: 0.4, r: 14, col: '#e8e0d0', th: 4 }), hitFx(1)) },
-     { ms: 50 }],
-    [{ pose: 'coil', x: 6, sq: 0.14, ms: 70 },
-     { pose: 'overhead', x: 10, y: -18, tilt: -0.16, sq: -0.1, ms: 110, ghost: 2, sfx: W_ },
-     { pose: 'smash', x: 17, y: 0, tilt: 0.18, sq: 0.18, ms: 30, ghost: 3, hit: 1, stop: 120, fx: both(cut({ a0: -2.0, a1: 1.3, col: '#ffffff', th: 5, r: 14 }), hitFx(3), slam()) },
-     { sq: 0, ms: 110 }],
+    // drops low and sweeps the legs
+    [{ pose: 'bBackWind', x: 12, bat: 3.0, sq: 0.08, ms: 60, sfx: W_, fx: batSwing() },
+     { pose: 'bLowSweep', x: 17, bat: 0.35, tilt: 0.08, ms: 30, ghost: 3, hit: 1, fx: batHit(1, '¡ZAS!', { dy: 10 }) },
+     { pose: 'bLowSweep', x: 18, bat: 0.7, sq: 0, ms: 60 }],
+    // leaps, baton high, and brings it down into the floor
+    [{ pose: 'coil', x: 10, sq: 0.16, bat: -1.0, ms: 70 },
+     { pose: 'bLeap', x: 13, y: -20, bat: -2.7, tilt: -0.14, sq: -0.1, ms: 110, ghost: 2, sfx: W_, fx: batSwing(300) },
+     { pose: 'bSlam', x: 18, y: 0, bat: 1.25, tilt: 0.2, sq: 0.18, ms: 30, ghost: 3, hit: 1, stop: 120, fx: both(batHit(3, '¡CRACK!'), slam()) },
+     { pose: 'bSlam', bat: 1.35, sq: 0, ms: 110 }],
   ],
-  'Bloqueo con porra': null, // block + counter: generic counter
+  // guard with the baton, then a backhand reply (both dice of the defence page)
+  'Bloqueo con porra': [0, 1].map(() => [
+    { pose: 'bGuard', x: -3, bat: -1.45, sq: 0.06, ms: 100, fx: parryFx() },
+     { pose: 'bBackWind', x: 4, bat: 2.9, ms: 40, fx: batSwing() },
+     { pose: 'bBackhand', x: 15, bat: -0.35, tilt: 0.12, ms: 30, ghost: 3, hit: 1, fx: batHit(1) },
+     { ms: 80 }]),
 
   // -------- Gonza (kicks and a shaky pistol)
   'Patada lateral': [
@@ -458,6 +511,11 @@ async function playFrame(U, a, fr, base, c) {
   if (fr.y != null) to.oy = fr.y;
   if (fr.tilt != null) to.tilt = c.dir * fr.tilt;
   if (fr.sq != null) to.sq = fr.sq;
+  if (fr.bat != null) {
+    // the baton's angle: start from where it is drawn now
+    if (a.bat == null) a.bat = a._batAng != null ? a._batAng : 0.6;
+    to.bat = fr.bat;
+  }
   // Every frame flows into the next: wind-ups ease in and out, the strike
   // accelerates into the impact, and limbs blend over the whole motion.
   const hit = !!fr.hit;
@@ -504,6 +562,7 @@ async function settleMove(u, chain) {
     for (const fr of after) await playFrame(u, a, fr, a.afterBase || 0, c);
   }
   a.atk = false;
+  a.bat = null;
   a.poseMs = null;
   a.pose = null;
   a.ghosts = null;

@@ -122,6 +122,19 @@ const FIG_POSES = {
   parry:     { front: [8, -8], back: [5, -2], legs: [[-7, 0], [5, 0]], lean: -2, crouch: 2 },
   flail:     { front: [-11, -10], back: [9, 6], legs: [[-6, 0], [7, 0]], lean: 1 },
   flail2:    { front: [12, -9], back: [-9, 7], legs: [[-7, 0], [6, 0]], lean: 2 },
+  // ---- baton fighting (Lobelto with the porra): the baton's own angle is
+  // set per frame (frame.bat); these place the arm and the body
+  bHigh:     { front: [1, -13], back: [-5, 6], legs: [[-6, 0], [5, 0]], lean: -2 },
+  bChop:     { front: [12, 5], back: [-6, 6], legs: [[-9, 0], [8, 0]], lean: 6, crouch: 3 },
+  bBackWind: { front: [-7, 1], back: [-4, 7], legs: [[-5, 0], [6, 0]], lean: -1, crouch: 1 },
+  bBackhand: { front: [13, -5], back: [-6, 5], legs: [[-8, 0], [7, 0]], lean: 4 },
+  bGuard:    { front: [6, -3], back: [-4, 7], legs: [[-7, 0], [5, 0]], lean: -1, crouch: 3 },
+  bThrust:   { front: [16, -1], back: [-8, 2], legs: [[-12, 0], [10, 0]], lean: 8, crouch: 4 },
+  bRise:     { front: [9, -13], back: [-6, 5], legs: [[-5, 0], [7, -3]], lean: 2 },
+  bLowSweep: { front: [13, 10], back: [-7, 4], legs: [[-11, 0], [8, 0]], lean: 5, crouch: 9 },
+  bLeap:     { front: [-1, -14], back: [-6, -2], legs: [[-3, -6], [5, -3]], lean: -3 },
+  bSlam:     { front: [12, 12], back: [-7, 4], legs: [[-10, 0], [9, 0]], lean: 8, crouch: 8 },
+  bFlick:    { front: [11, -3], back: [-6, 6], legs: [[-6, 0], [6, 0]], lean: 3 },
 };
 // arms hanging, feet together: what "no pose" looks like, so poses can blend from it
 const FIG_NEUTRAL = { front: [6, 9], back: [-6, 9], legs: [[-4, 0], [4, 0]] };
@@ -288,7 +301,9 @@ function figure(x, y, o, t) {
     // it carries on from the forearm, tipped up as in a real grip: hanging
     // at rest, raised behind the head in a wind-up, level at the impact
     const [gx, gy] = hand, d = f > 0 ? 1 : -1;
-    const ang = o.batonUp ? -1.2 : Math.atan2(gy - sh, (gx - sx) * d) - 0.9;
+    // a move can set the baton's own angle (o.bat, facing-relative: 0 points
+    // forward, -π/2 up); otherwise it follows the forearm
+    const ang = o.batonUp ? -1.2 : o.bat != null ? o.bat : Math.atan2(gy - sh, (gx - sx) * d) - 0.9;
     // a long steel baton with a red rubber grip, light enough to read
     // against his dark body and the dark rooms
     const L = 15, cx = d * Math.cos(ang), cy = Math.sin(ang);
@@ -298,6 +313,11 @@ function figure(x, y, o, t) {
     line(gx + cx * 2, gy + cy * 2, ex, ey, '#c0c8d4', 2);                      // steel shaft
     line(gx + cx * 3, gy + cy * 3 - 1, ex - cx, ey - cy - 1, '#ffffff', 1);    // highlight
     rect(ex - 1, ey - 1, 3, 3, '#e8eef4');                                      // metal tip
+    if (o._src && !o.tint) {
+      o._src._batAng = ang;
+      o._src._batTip = { x: (ex - X0) * sc, y: (ey - Y0) * sc };
+      o._src._batGrip = { x: (gx - X0) * sc, y: (gy - Y0) * sc };
+    }
   } else if (o.item === 'pistol') {
     // small low-calibre pistol held by the grip, barrel pointing forward
     const [gx, gy] = hand, d = f > 0 ? 1 : -1;
