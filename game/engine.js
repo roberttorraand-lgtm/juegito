@@ -289,10 +289,15 @@ function figure(x, y, o, t) {
     // at rest, raised behind the head in a wind-up, level at the impact
     const [gx, gy] = hand, d = f > 0 ? 1 : -1;
     const ang = o.batonUp ? -1.2 : Math.atan2(gy - sh, (gx - sx) * d) - 0.9;
-    const ex = gx + d * Math.cos(ang) * 10, ey = gy + Math.sin(ang) * 10;
-    line(gx - d * Math.cos(ang) * 2, gy - Math.sin(ang) * 2, gx, gy, '#5a3a2a', 2);
-    line(gx, gy, ex, ey, '#1a1a22', 2);
-    px(ex, ey, '#5a5a66');
+    // a long steel baton with a red rubber grip, light enough to read
+    // against his dark body and the dark rooms
+    const L = 15, cx = d * Math.cos(ang), cy = Math.sin(ang);
+    const ex = gx + cx * L, ey = gy + cy * L;
+    line(gx - cx * 3, gy - cy * 3, gx + cx * 2, gy + cy * 2, '#a82838', 3);   // grip
+    line(gx + cx * 2, gy + cy * 2, ex, ey, '#3a4048', 3);                      // dark outline
+    line(gx + cx * 2, gy + cy * 2, ex, ey, '#c0c8d4', 2);                      // steel shaft
+    line(gx + cx * 3, gy + cy * 3 - 1, ex - cx, ey - cy - 1, '#ffffff', 1);    // highlight
+    rect(ex - 1, ey - 1, 3, 3, '#e8eef4');                                      // metal tip
   } else if (o.item === 'pistol') {
     // small low-calibre pistol held by the grip, barrel pointing forward
     const [gx, gy] = hand, d = f > 0 ? 1 : -1;
