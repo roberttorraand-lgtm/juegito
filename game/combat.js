@@ -120,15 +120,18 @@ const COMBAT_UNITS = {
       { name: 'Carcasa reforzada', dice: [['block', 5, 8], ['counter', 3, 5]] },
     ],
   },
-  // TETH: four pages a turn on a fixed cycle; every 3rd turn it reboots and does nothing
+  // TETH: three pages a turn on a fixed cycle. Every 4 turns it stops to charge
+  // (no attacks, takes x1.5 damage) and the next turn fires one huge attack;
+  // staggering it while it charges cancels the attack
   operator: {
-    id: 'operator', name: 'THE DISCONNECTED OPERATOR', boss: true, tag: 'TETH', tagCol: '#2a5aa0', team: 'enemy', maxHp: 110, maxSt: 26, speed: [3, 7], nDice: 4,
-    kind: 'operator', bg: 'cell', height: 84, bx: 258, by: 106, scale: 0.58, reboot: 3,
-    pattern: [[0, 2, 0, 1], [3, 0, 2, 0], [1, 3, 0, 2]],
+    id: 'operator', name: 'THE DISCONNECTED OPERATOR', boss: true, tag: 'TETH', tagCol: '#2a5aa0', team: 'enemy', maxHp: 110, maxSt: 26, speed: [3, 7], nDice: 3,
+    kind: 'operator', bg: 'cell', height: 84, bx: 258, by: 106, scale: 0.58,
+    ult: { every: 4, page: { name: 'Desconexión total', dice: [['pierce', 20, 28]], inflict: { para: 1 }, ult: true } },
+    pattern: [[0, 2, 1], [3, 0, 2], [1, 3, 0]],
     defeat: 'La pantalla de The Disconnected Operator se apaga para siempre.',
     pages: [
-      { name: 'Latigazo de cable', dice: [['slash', 4, 7], ['slash', 3, 6]], inflict: { para: 1 } },
-      { name: 'Descarga', dice: [['pierce', 6, 10]], inflict: { para: 2 } },
+      { name: 'Latigazo de cable', dice: [['slash', 4, 7], ['slash', 3, 6]] },
+      { name: 'Descarga', dice: [['pierce', 6, 10]], inflict: { para: 1 } },
       { name: 'Enredo', dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 5]] },
       { name: 'Sobrecarga', dice: [['pierce', 5, 9], ['counter', 4, 7]], inflict: { para: 1 } },
     ],
@@ -314,17 +317,30 @@ function newTurn() {
       CB.dice.push({ unit: u, k, speed: u.staggered ? 0 : rnd(...u.speed), page: null, card: null, target: null, used: false });
   }
   for (const u of CB.enemies) {
-    u.rebooting = !!(u.reboot && canAct(u) && CB.turn % u.reboot === 0);
-    if (u.rebooting) {
-      const p = headPos(u);
+    // an ultimate on a cycle: one turn charging (vulnerable), the next one firing
+    u.firing = !!(u.ult && u.charging && canAct(u));
+    u.charging = !!(u.ult && canAct(u) && CB.turn % u.ult.every === u.ult.every - 1);
+    u.rebooting = !!((u.reboot && canAct(u) && CB.turn % u.reboot === 0) || u.charging);
+    const p = headPos(u);
+    if (u.charging) {
+      spawnAnim('text', p.x, p.y - 4, '¡CARGANDO!', '#ff6a3a', 1800, { big: true });
+      spawnAnim('text', p.x, p.y + 8, 'Atúrdelo para cancelarlo', '#ffd060', 1800);
+      SFX.play('reboot');
+    } else if (u.rebooting) {
       spawnAnim('text', p.x, p.y - 4, 'REINICIANDO...', '#9ac0ff', 1600, { big: true });
       SFX.play('reboot');
+    }
+    if (u.firing) {
+      spawnAnim('text', 166, 52, `¡${u.ult.page.name.toUpperCase()}!`, '#ff4a5a', 1800, { big: true });
+      shake(400); SFX.play('stagger');
     }
   }
   const targets = allyDice().filter(d => alive(d.unit));
   for (const d of enemyDice()) {
     const u = d.unit;
     if (!canAct(u) || u.rebooting) continue;
+    // firing the ultimate: one die carries it, the rest wait
+    if (u.firing) { if (d.k === 0) { d.page = u.ult.page; d.target = targets[rnd(0, targets.length - 1)] || null; } continue; }
     const row = u.pattern && u.pattern[(CB.turn - 1) % u.pattern.length];
     d.page = u.pages[row ? row[d.k % row.length] : rnd(0, u.pages.length - 1)];
     d.target = targets[rnd(0, targets.length - 1)] || null;
@@ -989,7 +1005,7 @@ function dealDamage(u, hpD) {
 //  potency). Some stay for the whole fight, others are spent:
 //    burn     end of turn: damage = burn, then it drops by a third
 //    bleed    every offensive die its bearer rolls: damage = bleed, then it drops by a third
-//    tremor   stays all fight and builds up; a Burst lowers stagger by the tremor
+//    tremor   builds up and does not fade; a Burst spends all of it, 1 stagger damage per point
 //    para     paralysis: each point makes one die roll its minimum (from the next turn)
 //  Where they come from: page.inflict on enemy pages, Gonza's bullets
 //  (bleed), an E.G.O weapon's inflict.
@@ -997,7 +1013,7 @@ function dealDamage(u, hpD) {
 const STATUS = {
   burn:   { name: 'Quemadura', col: '#ff7a2a', desc: 'Al final del turno recibe tanto daño como su número; después baja un tercio.' },
   bleed:  { name: 'Sangrado', col: '#e0283a', desc: 'Cada vez que ataca con un dado recibe tanto daño como su número; después baja un tercio.' },
-  tremor: { name: 'Temblor', col: '#e8c040', desc: 'Se mantiene todo el combate y se acumula. Con un Estallido baja el aturdimiento tanto como su número.' },
+  tremor: { name: 'Temblor', col: '#e8c040', desc: 'Se acumula y no se pierde con los turnos. Un Estallido lo consume entero: cada punto quita 1 de aturdimiento.' },
   para:   { name: 'Parálisis', col: '#c8a0ff', desc: 'Cada punto hace que un dado saque su valor mínimo. Se gasta al usarse.' },
 };
 const STATUS_ORDER = ['burn', 'bleed', 'tremor', 'para'];
@@ -1014,14 +1030,16 @@ function addStatus(u, k, n) {
   const p = headPos(u);
   spawnAnim('text', p.x + 10, p.y - 18, `+${n} ${STATUS[k].name}`, STATUS[k].col, 900);
 }
-// a Tremor Burst: the tremor turns into stagger damage (and stays)
+// a Tremor Burst: all the tremor is spent, each point is 1 stagger damage
 function tremorBurst(u) {
   const S = stOf(u);
   if (!alive(u) || !S.tremor || u.staggered) return;
-  u.st = Math.max(0, u.st - S.tremor);
+  const n = S.tremor;
+  S.tremor = 0;
+  u.st = Math.max(0, u.st - n);
   if (!CB.instant) {
     const p = headPos(u), c = chest(u);
-    spawnAnim('text', p.x, p.y - 26, `¡ESTALLIDO! -${S.tremor}`, STATUS.tremor.col, 1100, { big: true });
+    spawnAnim('text', p.x, p.y - 26, `¡ESTALLIDO! -${n}`, STATUS.tremor.col, 1100, { big: true });
     fx('ring2', c.x, c.y, 360, { r: 20, col: STATUS.tremor.col });
     shake(260); SFX.play('stagger');
   }
@@ -1042,7 +1060,7 @@ function staggerNow(u) {
 function inflictOnHit(from, T, gun) {
   if (!alive(T) || !from) return;
   const mv = from._move, page = mv && mv.page;
-  if (gun && from.team === 'ally') addStatus(T, 'bleed', 2);           // Gonza's bullets
+  if (gun && from.team === 'ally') addStatus(T, 'bleed', 3);           // Gonza's bullets
   const inf = page && (page.inflict || (page.ego && page.ego.inflict));
   if (inf) {
     // cap: the most a page can inflict in one use (counted from its first die)
@@ -1990,7 +2008,7 @@ const HELP = [
   ['DADOS', 'Corte, perforación y contundente atacan. Bloqueo da escudo, esquiva anula si iguala o supera, contraataque devuelve el golpe.'],
   ['ATURDIR', 'Los golpes bajan la barra amarilla; a 0 el objetivo no actúa y recibe el doble.'],
   ['E.G.O', 'Una vez por combate. Choca sin daño: si gana, su animación hace todo el daño.'],
-  ['ESTADOS', 'Quemadura daña al final del turno · Sangrado daña al atacar · Temblor se acumula y un Estallido baja el aturdimiento · Parálisis: el dado saca su mínimo. Toca un icono para verlo.'],
+  ['ESTADOS', 'Quemadura daña al final del turno · Sangrado daña al atacar · Temblor se acumula y un Estallido lo gasta para bajar el aturdimiento · Parálisis: el dado saca su mínimo. Toca un icono para verlo.'],
   ['TECLAS', '1-4 páginas · Tab siguiente ficha · Q defensa · E E.G.O · A auto · Espacio iniciar'],
 ];
 function drawHelp(t) {
@@ -2014,7 +2032,7 @@ function tooltip() {
   const pg = h.data.page;
   const inf = pg.inflict || (pg.ego && pg.ego.inflict);
   const infTxt = [inf ? STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}${pg.cap && pg.cap[k] != null ? ` (máx. ${pg.cap[k]})` : ''}`).join(', ') : '', pg.burst ? (pg.burst === 'last' ? 'Estallido en el último golpe' : 'Estallido de temblor') : '']
-    .concat(pg.dice.some(d => d[3] === 'gun') ? ['Sangrado 2 por bala'] : []).filter(Boolean).join(' · ');
+    .concat(pg.dice.some(d => d[3] === 'gun') ? ['Sangrado 3 por bala'] : []).filter(Boolean).join(' · ');
   const bw = 116, bh = 14 + pg.dice.length * 9 + (infTxt ? 9 : 0);
   const m = CB.mouse;
   const x = Math.round(Math.max(2 - OX, Math.min(W + OX - bw - 2, m.x + 8)));
@@ -2041,6 +2059,7 @@ function unitPages(u) {
   const list = [...(u.pages || [])];
   if (u.defense) list.push(u.defense);
   if (u.team === 'ally' && u.ego) list.push(u.ego);
+  if (u.ult) list.push(u.ult.page);
   return list;
 }
 // a plain description of a page from its dice and effects (or its own text)
@@ -2051,10 +2070,11 @@ function pageDesc(pg, unit) {
     const bst = pg.ego.burstBy && unit && pg.ego.burstBy[unit.id] ? ' Su remate provoca un Estallido de temblor.' : '';
     return `Ultimate E.G.O, una vez por combate. Choca con tantas monedas como el rival a potencia fija ${pg.ego.clashPower || 6}, sin hacer daño; si gana, su animación hace el daño.` + tail + bst;
   }
+  if (pg.ult) return `ATAQUE DEFINITIVO. Cada 4 turnos se queda un turno cargando (no ataca y recibe x1.5 de daño) y al siguiente lanza este único golpe, casi imposible de ganar en un choque: mejor defenderse. Si lo aturdes mientras carga, lo cancelas.`;
   if (pg.desc) return pg.desc;
   const off = pg.dice.filter(d => DIE[d[0]].off).length, def = pg.dice.length - off;
   let t = off && def ? 'Ataca y se defiende.' : off ? (off > 1 ? `Ataca ${off} veces.` : 'Un solo golpe.') : 'Página de defensa.';
-  if (pg.dice.some(d => d[3] === 'gun')) t += ' Los dados con bala gastan munición y dejan Sangrado 2.';
+  if (pg.dice.some(d => d[3] === 'gun')) t += ' Los dados con bala gastan munición y dejan Sangrado 3.';
   const inf = pg.inflict;
   if (inf) t += ' Cada golpe inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}${pg.cap && pg.cap[k] != null ? ` (máximo ${pg.cap[k]} en total)` : ''}`).join(' y ') + '.';
   if (pg.burst) t += pg.burst === 'last' ? ' Su último golpe provoca un Estallido de temblor.' : ' Después provoca un Estallido de temblor.';

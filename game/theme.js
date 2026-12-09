@@ -153,7 +153,8 @@ enemyPlate = function (u, t) {
   lbNum(String(u.hp), x0 + w - 6, y0 + 16, LB.text, 10, 'right');
   txt(u.staggered ? `${u.staggerTurns - 1}T` : `${u.st}`, x0 + 84, y0 + 17, u.staggered ? '#ff4a5a' : '#e8c040', 7);
   if (u.staggered && Math.floor(t / 400) % 2) lbNum('ATURDIDO', x0 + w / 2, y0 - 3, '#ff4a5a', 9, 'center');
-  else if (u.rebooting && Math.floor(t / 400) % 2) lbNum('REINICIANDO · DAÑO x1.5', x0 + w / 2, y0 - 3, '#9ac0ff', 8, 'center');
+  else if (u.rebooting && Math.floor(t / 400) % 2) lbNum(u.charging ? 'CARGANDO · DAÑO x1.5' : 'REINICIANDO · DAÑO x1.5', x0 + w / 2, y0 - 3, u.charging ? '#ff6a3a' : '#9ac0ff', 8, 'center');
+  else if (u.firing && Math.floor(t / 300) % 2) lbNum('¡ATAQUE DEFINITIVO!', x0 + w / 2, y0 - 3, '#ff4a5a', 8, 'center');
   shieldBar(x0 + 6, y0 - 5, u.shield);
 };
 
