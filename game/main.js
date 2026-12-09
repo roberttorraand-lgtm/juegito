@@ -157,6 +157,13 @@ function handle(st) {
   }
   if (st.hit) { const a = G.actors[st.hit]; if (a) a.flashUntil = now + 140; return false; }
   if (st.voice) { SFX.voice(st.voice, st.kind || 'hurt'); return false; }
+  if (st.panel) {
+    // the E.G.O Extraction Machine's screen, shown full screen; a click puts it away
+    G.s.doc = { panel: st.panel, start: now };
+    hideBox(); SFX.play('gacha');
+    G.waiting = 'doc';
+    return true;
+  }
   if ('doc' in st) {
     // an abnormality file shown full screen; a click puts it away
     G.s.doc = st.doc ? { id: st.doc, start: now } : null;
@@ -561,6 +568,54 @@ const DOCS = {
 // the worn file loses most of its words, always the same ones
 const wornText = (s, keep) => s.split(' ').map((w, i) => (hash(i * 13 + 5) < keep ? w : '█'.repeat(Math.max(2, Math.min(7, w.length))))).join(' ');
 
+// The extraction machine's terminal: amber text on a dark CRT, typed in line by line
+function drawMachinePanel(d, t) {
+  const P = d.panel, now = performance.now();
+  const k = Math.min(1, (now - d.start) / 240);
+  ctx.globalAlpha = 0.6 * k; rect(-OX, 0, VW, H, '#000'); ctx.globalAlpha = 1;
+  const x = 60, y = 34 + (1 - k) * 30, w = 200, h = 96;
+  rect(x - 4, y - 4, w + 8, h + 8, '#2c2c30'); rect(x - 4, y - 4, w + 8, 2, '#55555c');
+  rect(x, y, w, h, '#120a04');
+  light(x + w / 2, y + h / 2, 110, 60, '#ff9a30', 0.12, 4);
+  txt('E.G.O EXTRACTION MACHINE · O-05-08', x + 6, y + 10, '#c88a40', 7);
+  rect(x + 6, y + 13, w - 12, 1, '#5a3a18');
+  const shown = Math.floor((now - d.start) / 420);
+  P.lines.forEach((ln, i) => {
+    if (i > shown) return;
+    const col = ln.col || '#ffb050';
+    txt(ln.text, x + (ln.center ? w / 2 : 8), y + 26 + i * 13, col, ln.size || 9, ln.center ? 'center' : 'left');
+  });
+  if (shown >= P.lines.length && Math.floor(now / 400) % 2) rect(x + 8, y + h - 12, 5, 7, '#ffb050');
+  // scanlines
+  ctx.globalAlpha = 0.18;
+  for (let yy = y; yy < y + h; yy += 2) rect(x, yy, w, 1, '#000');
+  ctx.globalAlpha = 1;
+}
+
+// Lobelto holding the Mimicry: a voice inside the weapon. The room sinks into
+// red, the edges close in and the picture throbs like a heartbeat.
+function drawCarmen(t) {
+  const beat = Math.pow(Math.max(0, Math.sin(t / 260)), 8);
+  const op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 0.75; rect(-OX, 0, VW, H, '#b02030');
+  ctx.globalCompositeOperation = op;
+  const g = ctx.createRadialGradient(160, 90, 40, 160, 90, 200);
+  g.addColorStop(0, 'rgba(20,0,4,0)'); g.addColorStop(1, `rgba(20,0,4,${0.8 + beat * 0.15})`);
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(-OX, 0, VW, H);
+  // red veins creeping in from the edges
+  for (let i = 0; i < 14; i++) {
+    let x = hash(i) < 0.5 ? -OX : W + OX, y = hash(i * 3) * H;
+    const dir = x < 0 ? 1 : -1;
+    for (let j = 0; j < 9; j++) {
+      const nx = x + dir * (6 + hash(i * 7 + j) * 8), ny = y + (hash(i * 11 + j) - 0.5) * 10;
+      ctx.globalAlpha = 0.5 + beat * 0.4; line(x, y, nx, ny, '#5a0810', 1 + (j < 3)); x = nx; y = ny;
+    }
+  }
+  ctx.globalAlpha = beat * 0.25; rect(-OX, 0, VW, H, '#ff2a3a');
+  ctx.globalAlpha = 1;
+}
+
 function drawDoc(d, t) {
   const D = DOCS[d.id];
   if (!D) return;
@@ -836,7 +891,8 @@ function render(t) {
     const r = G.s.rift;
     if (r) { r.w += (r.target - r.w) * (1 - Math.pow(0.96, FRAME_DT)); rift(r.x, r.y, r.w, r.h + r.w * 0.6, t); }
     postFX(G.s, t);
-    if (G.s.doc) drawDoc(G.s.doc, t);
+    if (G.s.carmen) drawCarmen(t);
+    if (G.s.doc) (G.s.doc.panel ? drawMachinePanel : drawDoc)(G.s.doc, t);
     if (G.mode === 'combat') drawCombatHUD(t);
   }
   if (G.flash) {

@@ -186,6 +186,18 @@ function egoIcon(kind, cx, cy, s, col) {
     rect(-5, -2, 9, 3, '#2a6a9a'); rect(-5, -2, 9, 1, '#8ae0ff'); rect(-2, 1, 3, 5, '#3a3a42');
     rect(-4, -6, 5, 4, '#d8e8f0'); rect(-4, -6, 5, 1, '#ffffff'); rect(-4, -4, 5, 1, '#e04040');
     rect(4, -1, 3, 2, col); px(7, -1, '#ffffff');
+  } else if (kind === 'mimicry') {
+    // a long, slim reddish rifle, grown more than built: angled stock, a grip,
+    // a long thin barrel with a front sight, flesh bulging along its sides
+    poly([[-12, -1], [-7, -2], [-7, 1], [-12, 3]], '#5a1016');       // stock
+    px(-12, -1, '#8a2028');
+    rect(-7, -2, 7, 3, '#7a1a20'); rect(-7, -2, 7, 1, '#b83038');    // receiver
+    rect(0, -2, 12, 2, '#8a2028'); rect(0, -2, 12, 1, '#c84048');    // long barrel
+    px(12, -2, '#3a0a0e'); px(10, -3, '#c84048');                    // muzzle and front sight
+    rect(-4, 1, 2, 3, '#4a0c12'); px(-2, 1, '#3a0a0e');              // grip and trigger
+    rect(0, 1, 2, 2, '#5a1016');                                     // short magazine
+    for (const [fx, fy] of [[-5, -3], [2, -3], [6, -3], [-10, 2], [4, 0]]) { rect(fx, fy, 2, 1, '#d86a6a'); px(fx + 1, fy, '#a83a40'); }
+    px(-3, -3, col);                                                 // a faint glow in the flesh
   } else if (kind === 'rocket') {
     // a launch tube with a WellCheers can loaded in the front, grip and stock
     rect(-7, -3, 12, 4, '#2a5a7a'); rect(-7, -3, 12, 1, '#6ab0d0'); rect(-8, -4, 2, 6, '#1a3a50');
