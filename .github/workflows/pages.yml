@@ -17,7 +17,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,5 +32,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: game
+      # GitHub sometimes fails to find the artifact it has just uploaded
+      # ("Fetching artifact metadata failed"); wait and try again before giving up
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deployment_retry.outcome == 'failure'
+        run: sleep 90
+      - if: steps.deployment_retry.outcome == 'failure'
         uses: actions/deploy-pages@v4
