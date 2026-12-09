@@ -142,7 +142,7 @@ const COMBAT_UNITS = {
     pages: [
       { name: 'Chorro a presión', dice: [['pierce', 3, 6], ['pierce', 3, 6]], inflict: { para: 1 } },
       { name: 'Lata disparada', dice: [['blunt', 5, 9]], inflict: { tremor: 2 } },
-      { name: 'Pinzas de camarón', dice: [['slash', 2, 5], ['slash', 2, 5], ['slash', 2, 5]] },
+      { name: 'Pinzas de camarón', dice: [['slash', 2, 5], ['slash', 2, 5], ['slash', 2, 5]], burst: 'last' },
       { name: 'Espuma burbujeante', dice: [['block', 4, 7], ['pierce', 3, 5]] },
     ],
   },
@@ -1041,7 +1041,8 @@ function inflictOnHit(from, T, gun) {
   if (gun && from.team === 'ally') addStatus(T, 'bleed', 2);           // Gonza's bullets
   const inf = page && (page.inflict || (page.ego && page.ego.inflict));
   if (inf) for (const k of STATUS_ORDER) if (inf[k]) addStatus(T, k, inf[k]);
-  if (page && page.burst) tremorBurst(T);
+  // burst: true on every hit of the page, 'last' only on its last die
+  if (page && page.burst && (page.burst !== 'last' || mv.i === page.dice.length - 1)) tremorBurst(T);
 }
 // every die roll goes through here: paralysis fixes it to the minimum, and
 // rolling an offensive die makes a bleeding unit bleed
@@ -1997,7 +1998,7 @@ function tooltip() {
   if (!h) return;
   const pg = h.data.page;
   const inf = pg.inflict || (pg.ego && pg.ego.inflict);
-  const infTxt = [inf ? STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(', ') : '', pg.burst ? 'Estallido de temblor' : '']
+  const infTxt = [inf ? STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(', ') : '', pg.burst ? (pg.burst === 'last' ? 'Estallido en el último golpe' : 'Estallido de temblor') : '']
     .concat(pg.dice.some(d => d[3] === 'gun') ? ['Sangrado 2 por bala'] : []).filter(Boolean).join(' · ');
   const bw = 116, bh = 14 + pg.dice.length * 9 + (infTxt ? 9 : 0);
   const m = CB.mouse;
@@ -2036,7 +2037,7 @@ function pageDesc(pg) {
   if (pg.dice.some(d => d[3] === 'gun')) t += ' Los dados con bala gastan munición y dejan Sangrado 2.';
   const inf = pg.inflict;
   if (inf) t += ' Al golpear inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(' y ') + '.';
-  if (pg.burst) t += ' Después provoca un Estallido de temblor.';
+  if (pg.burst) t += pg.burst === 'last' ? ' Su último golpe provoca un Estallido de temblor.' : ' Después provoca un Estallido de temblor.';
   return t;
 }
 function drawUnitInfo(t) {
