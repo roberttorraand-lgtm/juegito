@@ -2045,7 +2045,7 @@ function unitPages(u) {
 function pageDesc(pg, unit) {
   if (pg.ego) {
     const inf = (pg.ego.inflictBy && unit && pg.ego.inflictBy[unit.id]) || pg.ego.inflict;
-    const tail = inf ? ' Cada golpe del remate inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}`).join(' y ') + '.' : '';
+    const tail = inf ? (pg.ego.inflictOnce ? ' El remate inflige ' : ' Cada golpe del remate inflige ') + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}`).join(' y ') + '.' : '';
     const bst = pg.ego.burstBy && unit && pg.ego.burstBy[unit.id] ? ' Su remate provoca un Estallido de temblor.' : '';
     return `Ultimate E.G.O, una vez por combate. Choca con tantas monedas como el rival a potencia fija ${pg.ego.clashPower || 6}, sin hacer daño; si gana, su animación hace el daño.` + tail + bst;
   }

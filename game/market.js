@@ -34,6 +34,7 @@ const PULL_COST = 100, ENK_PER_EPISODE = 1000, PITY = 80;
 // The E.G.O weapons. Each entry: { id, name, risk, kind, abno, desc, dice, clashPower }.
 //  inflict     statuses each finisher hit leaves; inflictBy: { unit: {...} } overrides it per character
 //  burstBy     { unit: true }: that character's finisher hits also burst the tremor
+//  inflictOnce the inflict lands once per finisher (on its first landed hit), not on every hit
 //  kind        icon and generic moves
 //  dice        the damage the finisher deals (only the finisher deals damage)
 //  clashPower  the fixed power of every coin in the special E.G.O clash; the
@@ -44,6 +45,7 @@ const EGO_WEAPONS = [
     desc: 'Una pistola que dispara soda a presión. Huele a camarón. Choque: potencia fija 6.',
     dice: [['pierce', 4, 7], ['pierce', 4, 7]] },
   { id: 'latigo', name: 'Látigo electrificado', risk: 'ZAYIN', kind: 'whip', abno: 'The Disconnected Operator', clashPower: 6,
+    inflict: { para: 4 }, inflictOnce: true,
     desc: 'Un cable pelado con mango aislante. Cada azote suelta una descarga. Choque: potencia fija 6.',
     dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 6]] },
   { id: 'hacha', name: 'Hacha de batalla de pantalla', risk: 'ZAYIN', kind: 'axe', abno: 'The Disconnected Operator', clashPower: 7, inflict: { bleed: 4 }, inflictBy: { gonza: { bleed: 2 } },

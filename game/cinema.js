@@ -641,11 +641,12 @@ async function egoCinematic(s, T, stats) {
   // what each finisher hit leaves on the target (it can differ per character)
   const inflict = (w.inflictBy && w.inflictBy[U.id]) || w.inflict;
   const burst = !!(w.burstBy && w.burstBy[U.id]);
+  let inflicted = false;   // for inflictOnce weapons
   CB.stMul = script.stMul || 1;
   if (CB.instant || !a || !ta) {
     for (const r of coins) {
       const dealt = resolveHit(T, r, stats, U);
-      if (dealt > 0 && inflict) for (const k in inflict) addStatus(T, k, inflict[k]);
+      if (dealt > 0 && inflict && !(w.inflictOnce && inflicted)) { inflicted = true; for (const k in inflict) addStatus(T, k, inflict[k]); }
       if (dealt > 0 && burst) tremorBurst(T);
       if (T2 && resolveHit(T2, r, stats, U) > 0 && inflict) for (const k in inflict) addStatus(T2, k, inflict[k]);
     }
@@ -703,7 +704,7 @@ async function egoCinematic(s, T, stats) {
       if (roll > 0) {
         const dealt = resolveHit(T, roll, stats, U);
         dealtTotal += dealt || 0;
-        if (dealt > 0 && inflict) for (const k in inflict) addStatus(T, k, inflict[k]);
+        if (dealt > 0 && inflict && !(w.inflictOnce && inflicted)) { inflicted = true; for (const k in inflict) addStatus(T, k, inflict[k]); }
         if (dealt > 0 && burst) tremorBurst(T);
         // area: the same blow lands on the second enemy
         if (o.area && T2 && alive(T2)) {
