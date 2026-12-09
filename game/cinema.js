@@ -628,9 +628,16 @@ async function egoCinematic(s, T, stats) {
   const total = coins.reduce((x, y) => x + y, 0);
   const a = actorOf(U), ta = actorOf(T);
   const script = FINISHERS[`${w.id}:${U.id}`] || FINISHERS[w.id] || FINISHERS._default;
-  // area finishers also hit one other enemy at random
-  const others = script.aoe ? (T.team === 'enemy' ? CB.enemies : CB.allies).filter(u => u !== T && alive(u)) : [];
-  const T2 = others.length ? others[Math.floor(Math.random() * others.length)] : null;
+  // area finishers hit one more combat slot at random: another enemy's, or
+  // the same enemy again when it fights with several slots
+  let T2 = null;
+  if (script.aoe) {
+    const slots = (CB.dice || []).filter(d => d.unit.team === T.team && alive(d.unit)).map(d => d.unit);
+    const own = slots.indexOf(T);
+    if (own >= 0) slots.splice(own, 1);                 // the slot it clashed with
+    if (!slots.length) slots.push(...(T.team === 'enemy' ? CB.enemies : CB.allies).filter(u => u !== T && alive(u)));
+    T2 = slots.length ? slots[Math.floor(Math.random() * slots.length)] : null;
+  }
   // what each finisher hit leaves on the target (it can differ per character)
   const inflict = (w.inflictBy && w.inflictBy[U.id]) || w.inflict;
   const burst = !!(w.burstBy && w.burstBy[U.id]);
