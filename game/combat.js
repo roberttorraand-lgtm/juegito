@@ -151,9 +151,9 @@ const COMBAT_UNITS = {
     id: 'skel', name: 'ESQUELETO CABLEADO', tag: 'TETH?', tagCol: '#2a5aa0', team: 'enemy', maxHp: 30, maxSt: 11, speed: [2, 5], nDice: 1,
     kind: 'cableskel', bg: 'corridor', height: 44, bx: 250, by: 108, scale: 0.9,
     pages: [
-      { name: 'Golpe de hueso', dice: [['blunt', 3, 6], ['blunt', 2, 4]], inflict: { tremor: 1 } },
+      { name: 'Golpe de hueso', dice: [['blunt', 3, 6], ['blunt', 2, 4]] },
       { name: 'Latigazo de cable', dice: [['slash', 3, 6]], inflict: { burn: 2 } },
-      { name: 'Chispazo', dice: [['pierce', 3, 6]] },
+      { name: 'Chispazo', dice: [['pierce', 3, 6]], inflict: { para: 1 } },
       { name: 'Costillar', dice: [['block', 3, 6], ['blunt', 2, 4]] },
     ],
   },
