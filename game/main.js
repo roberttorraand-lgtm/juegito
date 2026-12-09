@@ -768,7 +768,7 @@ function blendPose(a, now, t) {
   }
   const k = Math.min(1, (now - a._pStart) / a._pMs);
   let P;
-  if (a.ego && G.mode === 'combat') {
+  if (G.mode === 'combat') {
     // E.G.O fighters: every joint is a spring chasing the keyframe, so
     // limbs keep their momentum through one pose into the next
     P = springPose(a, FIG_POSES[want] || FIG_NEUTRAL, now);
@@ -846,11 +846,11 @@ function render(t) {
       if (!enemyDraw) blendPose(a, now, t);
       // a fighter holding an E.G.O weapon moves through springs (smoothActor):
       // V is what gets drawn, the raw ox/oy/tilt/face are only its targets
-      const S = !enemyDraw && G.mode === 'combat' && a.ego ? smoothActor(a, now) : (a._sm = null);
+      const S = G.mode === 'combat' && CB.active ? smoothActor(a, now) : (a._sm = null);
       const V = S || a;
       const fsK = S ? Math.max(0.35, Math.abs(S.fs)) : 1;
       const flash = (a.flashUntil || 0) > now;
-      const look = S ? { face: S.fs < 0 ? -1 : 1, ego: { ...a.ego, rot: S.rot }, smooth: true } : null;
+      const look = S ? { face: S.fs < 0 ? -1 : 1, ego: a.ego ? { ...a.ego, rot: S.rot } : null, smooth: true } : null;
       const base = () => (enemyDraw ? enemyDraw(a.x, a.y, a, t) : figure(a.x, a.y, { ...a, ...look, talk, flash, tint: a._tint, poseData: a._pNow, _src: a }, t));
       // combat animation offsets: ox/oy move, tilt rotates and sq squashes around the feet
       const posed = () => {

@@ -201,6 +201,8 @@ const parryFx = () => (c) => { const p = chest(c.U); fx('parry', p.x, p.y - 14, 
 //  fx(c), sfx, stop (hit-stop ms).
 // ---------------------------------------------------------------------
 const W_ = 'whoosh';
+// a move that strikes from where it stands (shots, beams, thrown things)
+const ranged = (frames) => { frames.ranged = true; return frames; };
 
 // ---- baton helpers: a smear that follows the real tip of the baton, and
 // the crack of steel on a body
@@ -383,6 +385,83 @@ const MOVES = {
      { pose: 'bBackhand', x: 15, bat: -0.35, tilt: 0.12, ms: 30, ghost: 3, hit: 1, fx: batHit(1) },
      { ms: 80 }]),
 
+  // -------- Enemies: each attack its own way (monsters have no limbs to pose,
+  // so their moves are lunges, squashes and effects). Ranged ones are marked
+  // so the contact fitting leaves them where they are.
+  'Tajo dentado': [
+    [{ x: -5, tilt: -0.16, sq: -0.05, ms: 90, sfx: W_ },
+     { x: 16, tilt: 0.22, sq: 0.05, ms: 30, ghost: 3, hit: 1, fx: both(cut({ col: '#ff3a50', r: 14, th: 5, a0: -2.6, a1: 1.0 }), hitFx(1)) },
+     { tilt: 0.1, sq: 0, ms: 90 }],
+    [{ x: 6, tilt: 0.1, sq: 0.08, ms: 70 },
+     { x: 18, y: -4, tilt: -0.18, sq: -0.06, ms: 30, ghost: 3, hit: 1, sfx: W_, fx: both(cut({ col: '#ff3a50', r: 14, th: 5, a0: 2.4, a1: -1.2 }), hitFx(1)) },
+     { y: 0, tilt: 0, sq: 0, ms: 90 }],
+  ],
+  'Embestida ciega': [
+    [{ x: -12, sq: 0.16, tilt: -0.12, ms: 140, sfx: 'scrape' },
+     { x: 26, sq: -0.12, tilt: 0.2, ms: 30, ghost: 5, hit: 1, stop: 110, fx: both(hitFx(2), slam(), (c) => fx('speed', 160, 0, 400, { dir: c.dir, seed: 4 })) },
+     { tilt: 0.06, sq: 0, ms: 120 }],
+  ],
+  'Grito distorsionado': [0, 1, 2].map(i => ranged([
+    { sq: 0.12, tilt: -0.06, ms: 90 - i * 15 },
+    { x: -2, sq: -0.1, tilt: 0.04, ms: 40, hit: 1, sfx: 'scream', fx: both((c) => { const p = headPos(c.U); for (let k = 0; k < 3; k++) fx('ring2', p.x, p.y, 280 + k * 90, { r: 10 + k * 9, col: '#ff4a6a' }); fx('ringtone', p.x, p.y, 480, { dir: c.dir, col: '#ff4a6a' }); }, hitFx(1, { quiet: 1 })) },
+    { sq: 0, tilt: 0, ms: 60 }])),
+  // the extraction machine: its press comes down on the target from above
+  'Prensa hidráulica': [ranged([
+    { sq: 0.12, ms: 120, sfx: 'reboot', fx: (c) => fx('press', c.c.x, c.f.y, 760, { col: '#ff9a30' }) },
+    { sq: -0.05, ms: 50, hit: 1, stop: 110, fx: both(hitFx(2, { sfx: 'blunt' }), slam()) },
+    { sq: 0, ms: 140 }])],
+  'Cinta transportadora': [0, 1, 2].map(i => [
+    { x: -2, sq: 0.08, ms: 50 },
+    { x: 12 + i, tilt: 0.06, ms: 30, ghost: 2, hit: 1, fx: both(hitFx(1), (c) => sparks(c.c.x, c.c.y, 3, ['#ffb040', '#ffffff'], c.dir, 1.6)) },
+    { tilt: 0, ms: 40 }]),
+  'Expulsar componente': [0, 1].map(i => ranged([
+    { sq: 0.1, ms: 70, sfx: 'gun_click', fx: (c) => { const o = chest(c.U); fx('proj', 0, 0, 160, { x0: o.x, y0: o.y - 6, x1: c.c.x, y1: c.c.y, kind: 'blade', col: '#ffb040', s: 0.9, spin: 10, arc: 10 }); } },
+    { sq: -0.04, ms: 50, hit: 1, fx: hitFx(1) },
+    { sq: 0, ms: 60 }])),
+  // the Operator (and the cable skeletons): cables that lash and spark
+  'Latigazo de cable': [0, 1].map(i => ranged([
+    { tilt: -0.12, sq: -0.04, ms: 80, sfx: W_, fx: (c) => { const o = chest(c.U); fx('lash', 0, 0, 320, { col: '#7ab8ff', get: () => ({ x0: o.x, y0: o.y - 4, x1: chest(c.T).x, y1: chest(c.T).y - 2 + i * 4 }) }); } },
+    { tilt: 0.12, sq: 0.03, ms: 50, hit: 1, fx: both(hitFx(1, { sfx: 'slash' }), (c) => { fx('bolt', 0, 0, 140, { x0: c.c.x, y0: c.c.y - 8, x1: c.c.x + 6, y1: c.c.y + 8, col: '#7ab8ff' }); SFX.play('spark'); }) },
+    { tilt: 0, sq: 0, ms: 70 }])),
+  'Enredo': [0, 1, 2].map(i => ranged([
+    { tilt: -0.08, ms: 60 - i * 10, fx: (c) => fx('tether', 0, 0, 380, { col: '#7ab8ff', get: () => { const o = chest(c.U), t = chest(c.T); return { x0: o.x, y0: o.y - 2, x1: t.x, y1: t.y + 4 }; } }) },
+    { tilt: 0.1, ms: 40, hit: 1, fx: hitFx(1, { sfx: 'slash' }) },
+    { tilt: 0, ms: 40 }])),
+  'Descarga': [ranged([
+    { sq: 0.14, ms: 120, sfx: 'spark', fx: (c) => { const o = headPos(c.U); light(o.x, o.y, 20, 20, '#7ab8ff', 0.5, 3); } },
+    { sq: -0.08, ms: 40, hit: 1, stop: 90, fx: both((c) => { const o = headPos(c.U); for (let k = 0; k < 3; k++) fx('bolt', 0, 0, 200, { x0: o.x, y0: o.y, x1: c.c.x, y1: c.c.y + (k - 1) * 6, col: '#7ab8ff' }); }, hitFx(2, { sfx: 'spark' })) },
+    { sq: 0, ms: 90 }])],
+  'Sobrecarga': [ranged([
+    { sq: 0.1, ms: 100, sfx: 'spark' },
+    { sq: -0.06, ms: 40, hit: 1, fx: both((c) => { const o = headPos(c.U); fx('bolt', 0, 0, 200, { x0: o.x, y0: o.y, x1: c.c.x, y1: c.c.y, col: '#9ad0ff' }); }, hitFx(1, { sfx: 'spark' })) },
+    { sq: 0, ms: 80 }])],
+  'Desconexión total': [ranged([
+    { sq: 0.2, tilt: -0.1, ms: 260, sfx: 'reboot', fx: (c) => { fx('focus', 160, 0, 700, { cy: 60, col: '#ff4a5a' }); const o = headPos(c.U); light(o.x, o.y, 40, 40, '#ff4a5a', 0.6, 4); } },
+    { sq: -0.12, tilt: 0.08, ms: 50, hit: 1, stop: 140, fx: both((c) => { const o = headPos(c.U); fx('beam', 0, 0, 380, { x0: o.x, x1: c.c.x, y: (o.y + c.c.y) / 2, w: 9, col: '#ff4a5a' }); for (let k = 0; k < 5; k++) fx('bolt', 0, 0, 260, { x0: c.c.x, y0: c.c.y, x1: c.c.x + (Math.random() - 0.5) * 40, y1: c.c.y + (Math.random() - 0.5) * 30, col: '#ff8a9a' }); }, hitFx(3, { sfx: 'stagger' })) },
+    { sq: 0, tilt: 0, ms: 160 }])],
+  // WellCheers: soda under pressure, cans, shrimp pincers
+  'Chorro a presión': [0, 1].map(i => ranged([
+    { sq: 0.1, ms: 70, sfx: 'whoosh' },
+    { sq: -0.05, ms: 40, hit: 1, fx: both((c) => { const o = chest(c.U); fx('beam', 0, 0, 260, { x0: o.x, x1: c.c.x, y: c.c.y + (i ? 3 : -3), w: 3, col: '#4ad8ff' }); particles(c.c.x, c.c.y, 8, ['#4ad8ff', '#c8f8ff', '#ffffff'], 1.6); }, hitFx(1, { sfx: 'pierce' })) },
+    { sq: 0, ms: 60 }])),
+  'Lata disparada': [ranged([
+    { sq: 0.14, ms: 110, sfx: 'gun_click', fx: (c) => { const o = chest(c.U); fx('proj', 0, 0, 170, { x0: o.x, y0: o.y + 4, x1: c.c.x, y1: c.c.y, kind: 'sodagun', col: '#4ad8ff', s: 1, spin: 14, arc: 14 }); } },
+    { sq: -0.06, ms: 55, hit: 1, stop: 90, fx: both(hitFx(2, { sfx: 'blunt' }), (c) => particles(c.c.x, c.c.y, 12, ['#4ad8ff', '#c8f8ff', '#ffffff'], 2)) },
+    { sq: 0, ms: 90 }])],
+  'Pinzas de camarón': [0, 1, 2].map(i => [
+    { x: -2, sq: 0.06, ms: 50 - i * 8 },
+    { x: 12, tilt: (i % 2 ? -1 : 1) * 0.1, ms: 30, ghost: 2, hit: 1, fx: both(cut({ col: '#f08a8a', r: 8, th: 3, a0: i % 2 ? 2.2 : -2.2, a1: i % 2 ? -0.6 : 0.6 }), hitFx(1, { sfx: 'slash' })) },
+    { tilt: 0, sq: 0, ms: 40 }]),
+  // cable skeletons
+  'Golpe de hueso': [0, 1].map(i => [
+    { x: -3, tilt: -0.1, ms: 70 },
+    { x: 14, tilt: 0.16, ms: 30, ghost: 2, hit: 1, fx: both(hitFx(1), (c) => particles(c.c.x, c.c.y, 4, ['#d8d0b8', '#8a8070'], 1.4)) },
+    { tilt: 0, ms: 70 }]),
+  'Chispazo': [ranged([
+    { sq: 0.1, ms: 90, sfx: 'spark' },
+    { sq: -0.06, ms: 40, hit: 1, fx: both((c) => { const o = chest(c.U); fx('bolt', 0, 0, 180, { x0: o.x, y0: o.y - 6, x1: c.c.x, y1: c.c.y, col: '#7ab8ff' }); }, hitFx(1, { sfx: 'spark' })) },
+    { sq: 0, ms: 70 }])],
+
   // -------- Gonza (kicks and a shaky pistol)
   'Patada lateral': [
     [{ pose: 'knee', x: 0, ms: 70 },
@@ -488,11 +567,42 @@ function pickMove(U, type, gun, dry, info) {
 
 // Plays frames on U against T. Returns after the impact frame; the
 // follow-through is left on the actor for settle() to finish.
+// ---- contact: how wide a body is and how far a blow reaches, so every
+// strike lands on the front of the target instead of passing through it
+const BODY_HALF = { corrupted: 15, machine: 26, operator: 11, wellcheers: 22, cableskel: 7 };
+function bodyHalf(u) {
+  const a = actorOf(u), s = (a && a.scale) || u.scale || 1;
+  return (u.kind ? BODY_HALF[u.kind] || 12 : 5) * s;
+}
+function reachOf(U, pose) {
+  const a = actorOf(U), s = ((a && a.scale) || U.scale || 1) * (U.hat === 'cap' ? 0.86 : 1);
+  if (U.kind) return bodyHalf(U) * 0.7;              // monsters hit with the body
+  const P = FIG_POSES[pose];
+  if (!P) return 8 * s;
+  const leg = Math.max(...P.legs.map(l => l[0]));
+  let fwd = Math.max(P.front[0], leg) + (P.lean || 0) * 0.8;
+  if (a && a.item === 'baton' && P.front[0] >= leg) fwd += 9;   // the baton's reach
+  return fwd * s;
+}
+// scale a melee move so its hit frame ends with the blow on the body
+function fitToContact(U, T, frames, base) {
+  if (frames.ranged) return frames;
+  const h = frames.findIndex(f => f.hit);
+  if (h < 0 || !frames[h].x) return frames;
+  const a = actorOf(U), ta = actorOf(T);
+  if (!a || !ta) return frames;
+  const raw = Math.abs((ta.x + (ta.ox || 0)) - (a.x + base));
+  const want = raw - bodyHalf(T) - reachOf(U, frames[h].pose) + 1.5;
+  const k = Math.max(0.1, Math.min(2, want / frames[h].x));
+  return frames.map(f => (f.x != null ? { ...f, x: f.x * k } : f));
+}
+
 async function playMove(U, T, frames, c) {
   const a = actorOf(U);
   // inside a combo every coin is measured from where the first one started
   const base = a._chainBase != null ? a._chainBase : (a.ox || 0), dir = c.dir;
   a._chainBase = base;
+  if (!c.ranged) frames = fitToContact(U, T, frames, base);
   const hitAt = frames.findIndex(f => f.hit);
   const main = hitAt >= 0 ? frames.slice(0, hitAt + 1) : frames;
   a.after = hitAt >= 0 ? frames.slice(hitAt + 1) : [];
@@ -543,7 +653,7 @@ async function skillAnim(U, T, type, gun, dry) {
   const last = page && info.i === page.dice.length - 1 && page.dice.length > 1;
   const col = page && page.ego ? egoCol(page.ego) : gun ? '#ffd060' : (DIE[type] ? DIE[type].col : '#ffffff');
   const kind = gun ? 'pierce' : kindOf(type) === 'counter' ? 'counter' : type;
-  const c = { U, T, a, dir: dirTo(U, T), col, kind: DIE[kind] ? kind : 'blunt', power: page && page.ego ? 2 : last ? 2 : 1 };
+  const c = { U, T, a, dir: dirTo(U, T), col, kind: DIE[kind] ? kind : 'blunt', power: page && page.ego ? 2 : last ? 2 : 1, ranged: !!gun };
   await playMove(U, T, pickMove(U, type, gun, dry, info), c);
 }
 
