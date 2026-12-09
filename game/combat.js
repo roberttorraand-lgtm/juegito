@@ -76,9 +76,9 @@ const COMBAT_UNITS = {
     // with the baton equipped (Mejoras) these replace his bare-handed pages
     baton: {
       pages: [
-        { name: 'Porrazo', tier: 1, dice: [['blunt', 4, 7], ['blunt', 3, 5]] },
-        { name: 'Golpe al patrón', tier: 2, dice: [['blunt', 5, 8], ['blunt', 4, 7]] },
-        { name: 'Paliza de porra', tier: 3, dice: [['blunt', 5, 8], ['blunt', 4, 6], ['blunt', 6, 10]] },
+        { name: 'Porrazo', tier: 1, dice: [['blunt', 4, 7], ['blunt', 3, 5]], inflict: { tremor: [1, 2] } },
+        { name: 'Golpe al patrón', tier: 2, dice: [['blunt', 5, 8], ['blunt', 4, 7]], burst: 'last' },
+        { name: 'Paliza de porra', tier: 3, dice: [['blunt', 5, 8], ['blunt', 4, 6], ['blunt', 6, 10]], inflict: { tremor: [1, 2] } },
       ],
       defense: { name: 'Bloqueo con porra', tier: 0, dice: [['block', 4, 7], ['counter', 3, 6]] },
     },
@@ -999,6 +999,8 @@ const STATUS = {
   para:   { name: 'Parálisis', col: '#c8a0ff', desc: 'Cada punto hace que un dado saque su valor mínimo. Se gasta al usarse.' },
 };
 const STATUS_ORDER = ['burn', 'bleed', 'tremor', 'para'];
+// an amount, or a [min, max] range rolled on every hit
+const stN = (v) => (Array.isArray(v) ? `${v[0]}-${v[1]}` : v);
 const stOf = (u) => u.sts || (u.sts = {});
 const decayThird = (v) => Math.max(0, v - Math.max(1, Math.floor(v / 3)));
 function addStatus(u, k, n) {
@@ -1040,7 +1042,7 @@ function inflictOnHit(from, T, gun) {
   const mv = from._move, page = mv && mv.page;
   if (gun && from.team === 'ally') addStatus(T, 'bleed', 2);           // Gonza's bullets
   const inf = page && (page.inflict || (page.ego && page.ego.inflict));
-  if (inf) for (const k of STATUS_ORDER) if (inf[k]) addStatus(T, k, inf[k]);
+  if (inf) for (const k of STATUS_ORDER) if (inf[k]) addStatus(T, k, Array.isArray(inf[k]) ? rnd(inf[k][0], inf[k][1]) : inf[k]);
   // burst: true on every hit of the page, 'last' only on its last die
   if (page && page.burst && (page.burst !== 'last' || mv.i === page.dice.length - 1)) tremorBurst(T);
 }
@@ -1998,7 +2000,7 @@ function tooltip() {
   if (!h) return;
   const pg = h.data.page;
   const inf = pg.inflict || (pg.ego && pg.ego.inflict);
-  const infTxt = [inf ? STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(', ') : '', pg.burst ? (pg.burst === 'last' ? 'Estallido en el último golpe' : 'Estallido de temblor') : '']
+  const infTxt = [inf ? STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}`).join(', ') : '', pg.burst ? (pg.burst === 'last' ? 'Estallido en el último golpe' : 'Estallido de temblor') : '']
     .concat(pg.dice.some(d => d[3] === 'gun') ? ['Sangrado 2 por bala'] : []).filter(Boolean).join(' · ');
   const bw = 116, bh = 14 + pg.dice.length * 9 + (infTxt ? 9 : 0);
   const m = CB.mouse;
@@ -2036,7 +2038,7 @@ function pageDesc(pg) {
   let t = off && def ? 'Ataca y se defiende.' : off ? (off > 1 ? `Ataca ${off} veces.` : 'Un solo golpe.') : 'Página de defensa.';
   if (pg.dice.some(d => d[3] === 'gun')) t += ' Los dados con bala gastan munición y dejan Sangrado 2.';
   const inf = pg.inflict;
-  if (inf) t += ' Al golpear inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(' y ') + '.';
+  if (inf) t += ' Cada golpe inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}`).join(' y ') + '.';
   if (pg.burst) t += pg.burst === 'last' ? ' Su último golpe provoca un Estallido de temblor.' : ' Después provoca un Estallido de temblor.';
   return t;
 }
