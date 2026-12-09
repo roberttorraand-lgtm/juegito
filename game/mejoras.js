@@ -237,7 +237,7 @@ function drawModDetail(sl, t) {
   const st = modState(PEC.sel, sl);
   txt('INSTALADO', x + 5, yy, '#4a7a88', 7); yy += 8;
   txtFit(st ? st.name : 'Nada', x + 5, yy, st ? st.col : '#3a5a66', 8, w - 10); yy += 6;
-  if (sl.id === 'arma' && PEC.sel === 'gonza') { txt(`Balas: ${SAVE.get('ammo', AMMO_MAX)}/${AMMO_MAX}`, x + 5, yy + 6, CY.yel, 7); yy += 8; }
+  if (sl.id === 'arma' && PEC.sel === 'gonza') { txt(`Balas: ${AMMO_MAX} por combate`, x + 5, yy + 6, CY.yel, 7); yy += 8; }
   yy += 6;
   rect(x + 5, yy - 4, w - 10, 1, CY.dim);
   if (sl.gear) {

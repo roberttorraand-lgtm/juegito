@@ -176,7 +176,7 @@ function handle(st) {
     // a fight inside the story: the scene waits here and resumes on victory
     hideBox();
     G.storySave = { s: G.s, actors: G.actors };
-    startCombat({ id: st.combat, ...COMBAT_SETS[st.combat], story: true, ammo: SAVE.get('ammo', AMMO_MAX) });
+    startCombat({ id: st.combat, ...COMBAT_SETS[st.combat], story: true });
     return true;
   }
   if (st.exprs) { for (const k in st.exprs) setExpr(k, st.exprs[k]); return false; }
@@ -545,7 +545,7 @@ function storyAfterCombat() {
   const sv = G.storySave;
   if (!sv) { endCombat(); return; }
   const gonza = CB.allies.find(u => u.gun);
-  if (gonza) SAVE.save({ ammo: gonza.ammo });
+
   CB.active = false;
   ui.combatUI.classList.add('hidden'); ui.combatUI.innerHTML = '';
   cv.style.cursor = 'default';

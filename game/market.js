@@ -44,7 +44,7 @@ const EGO_WEAPONS = [
   { id: 'latigo', name: 'Látigo electrificado', risk: 'ZAYIN', kind: 'whip', abno: 'The Disconnected Operator', clashPower: 6,
     desc: 'Un cable pelado con mango aislante. Cada azote suelta una descarga. Choque: potencia fija 6.',
     dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 6]] },
-  { id: 'hacha', name: 'Hacha de batalla de pantalla', risk: 'ZAYIN', kind: 'axe', abno: 'The Disconnected Operator', clashPower: 7,
+  { id: 'hacha', name: 'Hacha de batalla de pantalla', risk: 'ZAYIN', kind: 'axe', abno: 'The Disconnected Operator', clashPower: 7, inflict: { bleed: 2 },
     desc: 'Un monitor viejo afilado como un hacha. Pesa muchísimo. Choque: potencia fija 7.',
     dice: [['blunt', 6, 9], ['blunt', 5, 8]] },
   { id: 'cohete', name: 'Lanzacohetes de soda', risk: 'TETH', kind: 'rocket', abno: 'Opened Can of WellCheers', clashPower: 8, stage: 'soda',

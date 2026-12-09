@@ -688,6 +688,7 @@ async function egoCinematic(s, T, stats) {
       if (roll > 0) {
         const dealt = resolveHit(T, roll, stats, U);
         dealtTotal += dealt || 0;
+        if (dealt > 0 && w.inflict) for (const k in w.inflict) addStatus(T, k, w.inflict[k]);
         // area: the same blow lands on the second enemy
         if (o.area && T2 && alive(T2)) { dealtTotal += resolveHit(T2, roll, stats, U) || 0; }
       }

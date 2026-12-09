@@ -38,9 +38,13 @@ const kindOf = (t) => (t === 'block' || t === 'evade' || t === 'counter' ? t : '
 const SKILL_POOL = { 1: 3, 2: 2, 3: 1 };
 // HAND_MAX counts normal pages only; the free defensive page never takes a slot
 const HAND_START = 2, HAND_MAX = 4;
-const AMMO_MAX = 12;
+// bullets per combat (the magazine is full again at the start of every fight)
+const AMMO_MAX = 9;
 const LIGHT_START = 3, LIGHT_CAP = 6;
 const ST_RATIO = 0.25;
+// enemies are tougher now that status effects add damage on both sides
+let ENEMY_HP = 1.8;   // every enemy, bosses included; rounded up
+const STAGE_SCALE = 0.85, STAGE_LIFT = 12;   // the combat stage seen from further back
 const drawsForTurn = (turn) => 1 + Math.min(2, Math.floor(turn / 4));
 const lightCapForTurn = (turn) => Math.min(LIGHT_CAP, LIGHT_START + Math.floor((turn - 1) / 2));
 const TIER = {
@@ -93,12 +97,12 @@ const COMBAT_UNITS = {
   },
   // Distortion boss: three pages a turn, no pattern at all
   corrupted: {
-    id: 'corrupted', name: 'EMPLEADO', tag: 'DIST.', tagCol: '#8a2030', team: 'enemy', maxHp: 80, maxSt: 22, speed: [1, 5], nDice: 3,
+    id: 'corrupted', name: 'EMPLEADO', boss: true, tag: 'DIST.', tagCol: '#8a2030', team: 'enemy', maxHp: 80, maxSt: 22, speed: [1, 5], nDice: 3,
     kind: 'corrupted', bg: 'arena', height: 72, bx: 258, by: 106, scale: 0.58,
     defeat: 'El empleado distorsionado ha caído.',
     pages: [
-      { name: 'Tajo dentado', dice: [['slash', 4, 8], ['slash', 3, 7]] },
-      { name: 'Embestida ciega', dice: [['blunt', 7, 11]] },
+      { name: 'Tajo dentado', dice: [['slash', 4, 8], ['slash', 3, 7]], inflict: { tremor: 1 } },
+      { name: 'Embestida ciega', dice: [['blunt', 7, 11]], inflict: { tremor: 3 }, burst: true },
       { name: 'Grito distorsionado', dice: [['pierce', 2, 5], ['pierce', 2, 5], ['pierce', 2, 5]] },
       { name: 'Coraza E.G.O.', dice: [['block', 5, 9], ['counter', 4, 7]] },
     ],
@@ -110,23 +114,23 @@ const COMBAT_UNITS = {
     pattern: [[0, 1], [2, 3], [0, 2], [1, 3]],
     defeat: 'E.G.O Extraction Machine se apaga con un último chirrido.',
     pages: [
-      { name: 'Prensa hidráulica', dice: [['blunt', 5, 9]] },
-      { name: 'Cinta transportadora', dice: [['blunt', 2, 4], ['blunt', 2, 4], ['blunt', 2, 4]] },
+      { name: 'Prensa hidráulica', dice: [['blunt', 5, 9]], inflict: { tremor: 2 }, burst: true },
+      { name: 'Cinta transportadora', dice: [['blunt', 2, 4], ['blunt', 2, 4], ['blunt', 2, 4]], inflict: { tremor: 1 } },
       { name: 'Expulsar componente', dice: [['pierce', 3, 6], ['pierce', 2, 5]] },
       { name: 'Carcasa reforzada', dice: [['block', 5, 8], ['counter', 3, 5]] },
     ],
   },
   // TETH: four pages a turn on a fixed cycle; every 3rd turn it reboots and does nothing
   operator: {
-    id: 'operator', name: 'THE DISCONNECTED OPERATOR', tag: 'TETH', tagCol: '#2a5aa0', team: 'enemy', maxHp: 110, maxSt: 26, speed: [3, 7], nDice: 4,
+    id: 'operator', name: 'THE DISCONNECTED OPERATOR', boss: true, tag: 'TETH', tagCol: '#2a5aa0', team: 'enemy', maxHp: 110, maxSt: 26, speed: [3, 7], nDice: 4,
     kind: 'operator', bg: 'cell', height: 84, bx: 258, by: 106, scale: 0.58, reboot: 3,
     pattern: [[0, 2, 0, 1], [3, 0, 2, 0], [1, 3, 0, 2]],
     defeat: 'La pantalla de The Disconnected Operator se apaga para siempre.',
     pages: [
-      { name: 'Latigazo de cable', dice: [['slash', 4, 7], ['slash', 3, 6]] },
-      { name: 'Descarga', dice: [['pierce', 6, 10]] },
-      { name: 'Enredo', dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 5]] },
-      { name: 'Sobrecarga', dice: [['pierce', 5, 9], ['counter', 4, 7]] },
+      { name: 'Latigazo de cable', dice: [['slash', 4, 7], ['slash', 3, 6]], inflict: { burn: 2 } },
+      { name: 'Descarga', dice: [['pierce', 6, 10]], inflict: { para: 2 } },
+      { name: 'Enredo', dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 5]], inflict: { burn: 1 } },
+      { name: 'Sobrecarga', dice: [['pierce', 5, 9], ['counter', 4, 7]], inflict: { para: 1, burn: 1 } },
     ],
   },
   // ZAYIN (L Corp branch): a soda machine kept by shrimp. Two pages a turn on a fixed cycle.
@@ -136,8 +140,8 @@ const COMBAT_UNITS = {
     pattern: [[0, 1], [2, 3], [1, 0], [3, 2]],
     defeat: 'La máquina de WellCheers suelta un último chorro de soda. Los camarones se dispersan.',
     pages: [
-      { name: 'Chorro a presión', dice: [['pierce', 3, 6], ['pierce', 3, 6]] },
-      { name: 'Lata disparada', dice: [['blunt', 5, 9]] },
+      { name: 'Chorro a presión', dice: [['pierce', 3, 6], ['pierce', 3, 6]], inflict: { para: 1 } },
+      { name: 'Lata disparada', dice: [['blunt', 5, 9]], inflict: { tremor: 2 } },
       { name: 'Pinzas de camarón', dice: [['slash', 2, 5], ['slash', 2, 5], ['slash', 2, 5]] },
       { name: 'Espuma burbujeante', dice: [['block', 4, 7], ['pierce', 3, 5]] },
     ],
@@ -147,8 +151,8 @@ const COMBAT_UNITS = {
     id: 'skel', name: 'ESQUELETO CABLEADO', tag: 'TETH?', tagCol: '#2a5aa0', team: 'enemy', maxHp: 30, maxSt: 11, speed: [2, 5], nDice: 1,
     kind: 'cableskel', bg: 'corridor', height: 44, bx: 250, by: 108, scale: 0.9,
     pages: [
-      { name: 'Golpe de hueso', dice: [['blunt', 3, 6], ['blunt', 2, 4]] },
-      { name: 'Latigazo de cable', dice: [['slash', 3, 6]] },
+      { name: 'Golpe de hueso', dice: [['blunt', 3, 6], ['blunt', 2, 4]], inflict: { tremor: 1 } },
+      { name: 'Latigazo de cable', dice: [['slash', 3, 6]], inflict: { burn: 2 } },
       { name: 'Chispazo', dice: [['pierce', 3, 6]] },
       { name: 'Costillar', dice: [['block', 3, 6], ['blunt', 2, 4]] },
     ],
@@ -201,8 +205,11 @@ const DIFFICULTY = {
 const diff = () => DIFFICULTY[CFG.difficulty] || DIFFICULTY.normal;
 
 function makeUnit(t) {
-  const hp = t.team === 'enemy' ? Math.round(t.maxHp * diff().hp) : t.maxHp;
-  const u = { ...t, maxHp: hp, hp, st: t.maxSt, staggered: false, staggerTurns: 0, shield: 0 };
+  const hp = t.team === 'enemy' ? Math.ceil(t.maxHp * ENEMY_HP * diff().hp) : t.maxHp;
+  // the combat stage is seen from further back: smaller fighters, standing a
+  // little higher, so their statuses fit under them
+  const u = { ...t, maxHp: hp, hp, st: t.maxSt, staggered: false, staggerTurns: 0, shield: 0,
+    scale: t.scale * STAGE_SCALE, by: t.by - STAGE_LIFT };
   if (t.team === 'ally') {
     if (t.gun) u.ammo = AMMO_MAX;
     // a weapon from Mejoras changes the whole moveset
@@ -468,6 +475,7 @@ async function combatExecute() {
 }
 
 function endTurn() {
+  statusEndTurn();
   for (const u of CB.all) {
     u.shield = 0;
     if (!u.staggered || !alive(u)) continue;
@@ -967,17 +975,109 @@ function dealDamage(u, hpD) {
       CB.slowUntil = performance.now() + 450;
     }
   } else if (!u.staggered && u.st <= 0) {
-    u.staggered = true;
-    u.staggerTurns = 2;
-    if (u.team === 'enemy') tip('stagger');
-    spawnAnim('text', p.x, p.y - 10, 'ATURDIDO', '#ff4a5a', 1400, { big: true });
-    SFX.play('stagger');
-    bark(u, 'stagger');
-    shake(400);
+    staggerNow(u);
   } else if (hpD >= 4) {
     bark(u, 'hurt', 0.35);
   }
   return hpD;
+}
+
+// ---------------------------------------------------------------------
+//  Status effects, Library of Ruina style: each is one number (its
+//  potency). Some stay for the whole fight, others are spent:
+//    burn     end of turn: damage = burn, then it drops by a third
+//    bleed    every offensive die its bearer rolls: damage = bleed, then it drops by a third
+//    tremor   stays all fight and builds up; a Burst lowers stagger by the tremor
+//    para     paralysis: each point makes one die roll its minimum (from the next turn)
+//  Where they come from: page.inflict on enemy pages, Gonza's bullets
+//  (bleed), an E.G.O weapon's inflict.
+// ---------------------------------------------------------------------
+const STATUS = {
+  burn:   { name: 'Quemadura', col: '#ff7a2a', desc: 'Al final del turno recibe tanto daño como su número; después baja un tercio.' },
+  bleed:  { name: 'Sangrado', col: '#e0283a', desc: 'Cada vez que ataca con un dado recibe tanto daño como su número; después baja un tercio.' },
+  tremor: { name: 'Temblor', col: '#e8c040', desc: 'Se mantiene todo el combate y se acumula. Con un Estallido baja el aturdimiento tanto como su número.' },
+  para:   { name: 'Parálisis', col: '#c8a0ff', desc: 'Cada punto hace que un dado saque su valor mínimo. Se gasta al usarse.' },
+};
+const STATUS_ORDER = ['burn', 'bleed', 'tremor', 'para'];
+const stOf = (u) => u.sts || (u.sts = {});
+const decayThird = (v) => Math.max(0, v - Math.max(1, Math.floor(v / 3)));
+function addStatus(u, k, n) {
+  if (!alive(u) || !n) return;
+  const S = stOf(u);
+  S[k] = Math.min(20, (S[k] || 0) + n);
+  if (k === 'para') S.paraFresh = true;
+  if (CB.instant) return;
+  const p = headPos(u);
+  spawnAnim('text', p.x + 10, p.y - 18, `+${n} ${STATUS[k].name}`, STATUS[k].col, 900);
+}
+// a Tremor Burst: the tremor turns into stagger damage (and stays)
+function tremorBurst(u) {
+  const S = stOf(u);
+  if (!alive(u) || !S.tremor || u.staggered) return;
+  u.st = Math.max(0, u.st - S.tremor);
+  if (!CB.instant) {
+    const p = headPos(u), c = chest(u);
+    spawnAnim('text', p.x, p.y - 26, `¡ESTALLIDO! -${S.tremor}`, STATUS.tremor.col, 1100, { big: true });
+    fx('ring2', c.x, c.y, 360, { r: 20, col: STATUS.tremor.col });
+    shake(260); SFX.play('stagger');
+  }
+  if (u.st <= 0) staggerNow(u);
+}
+function staggerNow(u) {
+  if (u.staggered) return;
+  u.staggered = true;
+  u.staggerTurns = 2;
+  if (u.team === 'enemy') tip('stagger');
+  const p = headPos(u);
+  spawnAnim('text', p.x, p.y - 10, 'ATURDIDO', '#ff4a5a', 1400, { big: true });
+  SFX.play('stagger');
+  bark(u, 'stagger');
+  shake(400);
+}
+// what a landed hit leaves on the target
+function inflictOnHit(from, T, gun) {
+  if (!alive(T) || !from) return;
+  const mv = from._move, page = mv && mv.page;
+  if (gun && from.team === 'ally') addStatus(T, 'bleed', 2);           // Gonza's bullets
+  const inf = page && (page.inflict || (page.ego && page.ego.inflict));
+  if (inf) for (const k of STATUS_ORDER) if (inf[k]) addStatus(T, k, inf[k]);
+  if (page && page.burst) tremorBurst(T);
+}
+// every die roll goes through here: paralysis fixes it to the minimum, and
+// rolling an offensive die makes a bleeding unit bleed
+function rollDie(u, die) {
+  const [ty, a, b] = die, S = stOf(u);
+  let r = rnd(a, b);
+  if (S.para > 0) {
+    S.para--; r = a;
+    if (!CB.instant) { const p = headPos(u); spawnAnim('text', p.x - 12, p.y - 20, 'PARALIZADO', STATUS.para.col, 700); }
+  }
+  if (S.bleed > 0 && DIE[ty] && DIE[ty].off) {
+    const d = S.bleed;
+    S.bleed = decayThird(S.bleed);
+    statusDamage(u, d, 'bleed');
+  }
+  return r;
+}
+function statusDamage(u, d, k) {
+  if (!alive(u) || d <= 0) return;
+  const hp = Math.min(u.hp, d);
+  u.hp -= hp;
+  if (CB.stats) { if (u.team === 'enemy') CB.stats.dealt += hp; else CB.stats.taken += hp; }
+  if (CB.instant) return;
+  const p = headPos(u), c = chest(u);
+  spawnAnim('text', p.x - 12, p.y + 2, `-${hp}`, STATUS[k].col, 900);
+  particles(c.x, c.y, 6, k === 'burn' ? ['#ff7a2a', '#ffd060'] : ['#e0283a', '#7a0a14'], 1.2);
+  if (u.hp <= 0) { spawnAnim('text', p.x, p.y - 10, 'K.O.', '#ff4a5a', 1400, { big: true }); SFX.play('ko'); }
+}
+// end of turn: burn hurts and fades; unused paralysis wears off a turn after it lands
+function statusEndTurn() {
+  for (const u of CB.all) {
+    if (!alive(u) || !u.sts) continue;
+    const S = u.sts;
+    if (S.burn > 0) { const d = S.burn; S.burn = decayThird(S.burn); statusDamage(u, d, 'burn'); }
+    if (S.para > 0) { if (S.paraFresh) S.paraFresh = false; else S.para = 0; }
+  }
 }
 
 // A hit is soaked by the target's shield first; what is left reaches HP.
@@ -985,6 +1085,7 @@ async function applyHit(T, dmg, stats, from, type, gun, dry, chain) {
   if (!alive(T)) return;
   await strikeAnim(from, T, type, gun, dry);
   const dealt = resolveHit(T, dmg, stats, from);
+  if (dealt > 0) inflictOnHit(from, T, gun && !dry);
   await wait(40);
   // the target keeps reeling while the attacker already moves on
   if (dealt && alive(T)) recoilAnim(T, from, dealt);
@@ -1089,7 +1190,7 @@ async function doClash(ad, ed) {
   } else {
     while (sa.i < qa.length && se.i < qe.length && canAct(A) && canAct(E)) {
       const [ta, a1, a2] = qa[sa.i], [te, e1, e2] = qe[se.i];
-      sa.roll = rnd(a1, a2); se.roll = rnd(e1, e2);
+      sa.roll = rollDie(A, qa[sa.i]); se.roll = rollDie(E, qe[se.i]);
       fire(sa, qa[sa.i]); fire(se, qe[se.i]);
       rollFx(A, ta, sa.roll); rollFx(E, te, se.roll);
       await wait(230);
@@ -1223,7 +1324,7 @@ async function leftovers(s, T, stats) {
   while (s.i < s.page.dice.length && canAct(U) && alive(T)) {
     const [ty, a, b] = s.page.dice[s.i];
     if (DIE[ty].off) {
-      s.roll = rnd(a, b);
+      s.roll = rollDie(U, s.page.dice[s.i]);
       fire(s, s.page.dice[s.i]);
       rollFx(U, ty, s.roll);
       await wait(150);
@@ -1873,11 +1974,12 @@ const HELP = [
   ['DADOS', 'Corte, perforación y contundente atacan. Bloqueo da escudo, esquiva anula si iguala o supera, contraataque devuelve el golpe.'],
   ['ATURDIR', 'Los golpes bajan la barra amarilla; a 0 el objetivo no actúa y recibe el doble.'],
   ['E.G.O', 'Una vez por combate. Choca sin daño: si gana, su animación hace todo el daño.'],
+  ['ESTADOS', 'Quemadura daña al final del turno · Sangrado daña al atacar · Temblor se acumula y un Estallido baja el aturdimiento · Parálisis: el dado saca su mínimo. Toca un icono para verlo.'],
   ['TECLAS', '1-4 páginas · Tab siguiente ficha · Q defensa · E E.G.O · A auto · Espacio iniciar'],
 ];
 function drawHelp(t) {
   ctx.globalAlpha = 0.85; rect(-OX, 0, VW, H, '#05040a'); ctx.globalAlpha = 1;
-  const x = 30, y = 14, w = 260, h = 152;
+  const x = 30, y = 6, w = 260, h = 168;
   rrect(x, y, w, h, '#100c14', 3); rect(x, y, w, 1, '#ffd060');
   txt('CÓMO SE JUEGA', x + w / 2, y + 11, '#ffd060', 10, 'center');
   let yy = y + 22;
@@ -1894,7 +1996,10 @@ function tooltip() {
   for (let i = CB.hits.length - 1; i >= 0 && !h; i--) if (CB.hits[i].hot && CB.hits[i].data && CB.hits[i].data.page) h = CB.hits[i];
   if (!h) return;
   const pg = h.data.page;
-  const bw = 116, bh = 14 + pg.dice.length * 9;
+  const inf = pg.inflict || (pg.ego && pg.ego.inflict);
+  const infTxt = [inf ? STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(', ') : '', pg.burst ? 'Estallido de temblor' : '']
+    .concat(pg.dice.some(d => d[3] === 'gun') ? ['Sangrado 2 por bala'] : []).filter(Boolean).join(' · ');
+  const bw = 116, bh = 14 + pg.dice.length * 9 + (infTxt ? 9 : 0);
   const m = CB.mouse;
   const x = Math.round(Math.max(2 - OX, Math.min(W + OX - bw - 2, m.x + 8)));
   let y = Math.round(m.y - bh - 6);
@@ -1912,6 +2017,131 @@ function tooltip() {
     dieIcon(ty, x + 4, y + 12 + k * 9);
     txt(`${a}-${b}  ${DIE[ty].name}${pg.dice[k][3] === 'gun' ? ' · 1 bala' : ''}`, x + 12, y + 17 + k * 9, '#e8e4dc', 8);
   });
+  if (infTxt) txtFit('Inflige: ' + infTxt, x + 4, y + 17 + pg.dice.length * 9, '#ff9a6a', 7, bw - 8);
+}
+
+// ---- the character card: what it has on it right now and what its skills do
+function unitPages(u) {
+  const list = [...(u.pages || [])];
+  if (u.defense) list.push(u.defense);
+  if (u.team === 'ally' && u.ego) list.push(u.ego);
+  return list;
+}
+// a plain description of a page from its dice and effects (or its own text)
+function pageDesc(pg) {
+  if (pg.ego) return `Ultimate E.G.O, una vez por combate. Choca con tantas monedas como el rival a potencia fija ${pg.ego.clashPower || 6}, sin hacer daño; si gana, su animación hace el daño.`;
+  if (pg.desc) return pg.desc;
+  const off = pg.dice.filter(d => DIE[d[0]].off).length, def = pg.dice.length - off;
+  let t = off && def ? 'Ataca y se defiende.' : off ? (off > 1 ? `Ataca ${off} veces.` : 'Un solo golpe.') : 'Página de defensa.';
+  if (pg.dice.some(d => d[3] === 'gun')) t += ' Los dados con bala gastan munición y dejan Sangrado 2.';
+  const inf = pg.inflict;
+  if (inf) t += ' Al golpear inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${inf[k]}`).join(' y ') + '.';
+  if (pg.burst) t += ' Después provoca un Estallido de temblor.';
+  return t;
+}
+function drawUnitInfo(t) {
+  const I = CB.info, u = I.unit;
+  if (!alive(u)) { CB.info = null; return; }
+  const close = () => { CB.info = null; SFX.play('select'); };
+  // the backdrop catches clicks outside the card
+  ctx.globalAlpha = 0.6; rect(-OX, 0, VW, H, '#05040a'); ctx.globalAlpha = 1;
+  CB.hits.push({ x: -OX, y: 0, w: VW, h: H, fn: close });
+  const x = 14, y = 10, w = 292, h = 158;
+  rrect(x, y, w, h, '#100c14', 3); rect(x, y, w, 1, u.team === 'ally' ? '#ffd060' : '#ff4a5a');
+  CB.hits.push({ x, y, w, h, fn: () => {} });
+  txt(u.name, x + 6, y + 11, u.team === 'ally' ? '#ffd060' : '#ff6a5a', 10);
+  if (u.tag) txt(u.tag, x + 8 + ctx.measureText(u.name).width + 4, y + 11, u.tagCol || '#a39c90', 7);
+  txt('✕', x + w - 8, y + 11, '#a39c90', 9, 'center');
+  CB.hits.push({ x: x + w - 16, y, w: 16, h: 14, fn: close });
+  // left: health, stagger, ammo and statuses
+  let yy = y + 22;
+  txt(`Vida ${u.hp}/${u.maxHp}`, x + 6, yy, '#ff6a6a', 8); yy += 9;
+  txt(u.staggered ? 'ATURDIDO' : `Aturdimiento ${u.st}/${u.maxSt}`, x + 6, yy, '#ffd060', 8); yy += 9;
+  if (u.gun) { txt(`Balas ${u.ammo}/${AMMO_MAX}`, x + 6, yy, '#e8c060', 8); yy += 9; }
+  yy += 3;
+  txt('ESTADOS', x + 6, yy, '#8a8070', 7); yy += 6;
+  const S = u.sts || {}, act = STATUS_ORDER.filter(k => S[k] > 0);
+  if (!act.length) { txt('Ninguno', x + 6, yy + 6, '#5a5460', 7); }
+  for (const k of act) {
+    statusGlyph(k, x + 6, yy + 1);
+    txt(`${STATUS[k].name} ${S[k]}`, x + 16, yy + 7, STATUS[k].col, 8);
+    yy += 9;
+    wrap(STATUS[k].desc, 112, 6).slice(0, 3).forEach(ln => { txt(ln, x + 8, yy + 5, '#a8a0a0', 6); yy += 6; });
+    yy += 3;
+  }
+  // right: skills, click one to see it
+  const pages = unitPages(u), cx = x + 132, cw = w - 138;
+  rect(cx - 4, y + 16, 1, h - 20, '#2a2430');
+  txt('HABILIDADES', cx, y + 22, '#8a8070', 7);
+  pages.forEach((pg, i) => {
+    const ry = y + 26 + i * 10, on = I.sel === i;
+    CB.hits.push({ x: cx, y: ry, w: cw, h: 9, fn: () => { I.sel = i; SFX.play('select'); } });
+    rect(cx, ry, cw, 9, on ? '#2a1a10' : '#16121a');
+    const col = pg.ego ? egoCol(pg.ego) : pg.tier === 0 ? '#5ab0ff' : TIER[pg.tier] ? TIER[pg.tier].col : '#ff6a5a';
+    rect(cx, ry, 2, 9, col);
+    txtFit(pg.name, cx + 5, ry + 7, on ? '#ffffff' : '#c8c0b8', 7, cw - 40);
+    txt(pg.ego ? 'E.G.O' : pg.tier === 0 ? 'Def.' : pg.tier != null && TIER[pg.tier] ? `Luz ${costOf(pg)}` : '', cx + cw - 3, ry + 7, col, 6, 'right');
+  });
+  // the chosen skill: dice, effects, what it does
+  const pg = pages[Math.min(I.sel, pages.length - 1)];
+  if (!pg) return;
+  let dy = y + 30 + pages.length * 10;
+  rect(cx, dy - 3, cw, 1, '#2a2430');
+  txtFit(pg.name, cx, dy + 6, '#ffd060', 8, cw); dy += 10;
+  pg.dice.forEach(([ty, a, b, g]) => {
+    dieIcon(ty, cx, dy);
+    txt(`${a}-${b} ${DIE[ty].name}${g === 'gun' ? ' · bala' : ''}`, cx + 8, dy + 5, '#e8e4dc', 7);
+    dy += 8;
+  });
+  wrap(pageDesc(pg), cw, 6).slice(0, 5).forEach(ln => { txt(ln, cx, dy + 6, '#a8a0a0', 6); dy += 6; });
+}
+
+// ---- status icons above the head (world space), with their number, and
+// what each one does to the body
+function statusGlyph(k, x, y) {
+  const c = STATUS[k].col;
+  if (k === 'burn') { poly([[x + 3, y], [x + 6, y + 4], [x + 5, y + 7], [x + 1, y + 7], [x, y + 4]], c); rect(x + 2, y + 4, 2, 3, '#ffe080'); }
+  else if (k === 'bleed') { poly([[x + 3, y], [x + 6, y + 5], [x + 3, y + 7], [x, y + 5]], c); px(x + 2, y + 4, '#ff9aa0'); }
+  else if (k === 'tremor') { for (let i = 0; i < 4; i++) { line(x + i * 2, y + (i % 2 ? 2 : 5), x + i * 2 + 2, y + (i % 2 ? 5 : 2), c, 1); } }
+  else { poly([[x + 4, y], [x + 1, y + 4], [x + 3, y + 4], [x + 2, y + 7], [x + 6, y + 3], [x + 4, y + 3]], c); }
+}
+function drawStatuses(u, t) {
+  const S = u.sts, list = STATUS_ORDER.filter(k => S[k] > 0);
+  if (!list.length) return;
+  // under the fighter: below an ally's health bar, below an enemy's feet
+  // (and its small plate when there are several enemies)
+  const a = actorOf(u), w = 14;
+  const below = u.team === 'ally' ? 13 : CB.enemies.length > 1 ? 13 : 2;
+  let x = Math.round((a ? a.x + (a.ox || 0) : u.bx) - list.length * w / 2), y = Math.round(u.by + below);
+  const m = ctx.getTransform();
+  for (const k of list) {
+    rect(x - 1, y - 1, w - 1, 9, '#0c0a10cc');
+    statusGlyph(k, x, y);
+    txt(String(S[k]), x + 8, y + 7, '#ffffff', 7);
+    // remember where it is on screen, for the tooltip
+    const sx = (m.a * x + m.c * y + m.e) / SCALE - OX, sy = (m.b * x + m.d * y + m.f) / SCALE;
+    const sw = (m.a * (w - 1)) / SCALE, sh = (m.d * 9) / SCALE;
+    CB.stHits.push({ x: sx, y: sy, w: sw, h: sh, k, u });
+    x += w;
+  }
+  if (CB.instant || Math.random() > 0.25 * CFG.particles) return;
+  // the body shows it: embers, drips, a jolt
+  const c = chest(u);
+  if (S.burn) CB.parts.push({ x: c.x + (Math.random() - 0.5) * 10, y: c.y + 4, vx: (Math.random() - 0.5) * 0.4, vy: -0.8, g: -0.01, life: 26, max: 26, col: Math.random() < 0.5 ? '#ff7a2a' : '#ffd060', glow: true });
+  if (S.bleed) CB.parts.push({ x: c.x + (Math.random() - 0.5) * 6, y: c.y, vx: 0, vy: 0.4, g: 0.08, life: 30, max: 30, col: '#c0182a' });
+  if (S.para && Math.random() < 0.5) fx('bolt', 0, 0, 90, { x0: c.x - 6, y0: c.y - 8, x1: c.x + 6, y1: c.y + 6, col: STATUS.para.col });
+}
+function statusTooltip() {
+  const m = CB.mouse;
+  if (!m || !CB.stHits) return;
+  const h = CB.stHits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h);
+  if (!h) return;
+  const S = STATUS[h.k], lines = wrap(S.desc, 130, 7);
+  const bw = 140, bh = 14 + lines.length * 7;
+  const x = Math.round(Math.max(2 - OX, Math.min(W + OX - bw - 2, m.x + 8))), y = Math.round(Math.max(2, m.y - bh - 4));
+  rect(x, y, bw, bh, '#0c0a10'); rect(x, y, bw, 1, S.col);
+  txt(`${S.name} ${h.u.sts[h.k]}`, x + 4, y + 9, S.col, 8);
+  lines.forEach((ln, i) => txt(ln, x + 4, y + 17 + i * 7, '#d8d0c0', 7));
 }
 
 function refreshActors() {
@@ -1936,6 +2166,8 @@ function drawCombatHUD(t) {
   drawFx();
   CB.hits = [];
   if (!CB.cine) for (const u of CB.allies) if (alive(u)) allyPlate(u, t);
+  CB.stHits = [];
+  if (!CB.cine) for (const u of CB.all) if (alive(u) && u.sts) drawStatuses(u, t);
   if (cam) ctx.restore();
   drawScreenFx();
   // during an E.G.O finisher the HUD steps aside for letterbox bars
@@ -1948,7 +2180,9 @@ function drawCombatHUD(t) {
   }
   topBar();
   if (CB.phase === 'select') selectPanel(t); else clashPanel();
+  if (CB.info && CB.phase === 'select') drawUnitInfo(t); else CB.info = null;
   tooltip();
+  statusTooltip();
   drawTutorial(t);
   drawTopFx();
   if (CB.help && CB.phase === 'select') drawHelp(t);
@@ -2093,6 +2327,9 @@ cv.addEventListener('click', (e) => {
     const r = CB.hits[i];
     if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) { SFX.init(); r.fn(); return; }
   }
+  // a click on a character's body opens its card: statuses and skills
+  const f = !CB.info && focusUnit();
+  if (f) { CB.info = { unit: f.unit, sel: 0 }; SFX.play('select'); }
 });
 
 // a grade for the fight: fewer turns and more health left score higher
