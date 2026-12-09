@@ -214,6 +214,8 @@ function makeUnit(t) {
     if (t.gun) u.ammo = AMMO_MAX;
     // a weapon from Mejoras changes the whole moveset
     if (t.baton && gearOn('porra')) { u.pages = t.baton.pages; u.defense = t.baton.defense; }
+    // left without the baton he keeps his dodge and is quicker on his feet: +1 speed
+    else if (t.baton && gearOwned()) u.speed = [t.speed[0] + 1, t.speed[1] + 1];
     // the equipped E.G.O weapon: a one-use ultimate
     const eq = typeof W$ !== 'undefined' && EGO_BY_ID[W$.equip()[t.id]];
     u.ego = eq ? egoPage(eq) : null;

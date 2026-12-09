@@ -262,6 +262,7 @@ function drawModDetail(sl, t) {
       txt('HABILIDADES:', x + 5, dy, CY.yel, 7); dy += 8;
       const pg = gearOn('porra') ? COMBAT_UNITS.lobelto.baton.pages : COMBAT_UNITS.lobelto.pages;
       pg.forEach(p => { txtFit('· ' + p.name, x + 5, dy, '#c8dce4', 7, w - 10); dy += 7; });
+      if (!gearOn('porra')) { dy += 2; txtFit('Sin porra: +1 velocidad', x + 5, dy, '#5ae0a0', 7, w - 10); dy += 7; txtFit('y defensa de esquiva', x + 5, dy, '#5ae0a0', 7, w - 10); }
     }
     txt('Clic para ponerlo / quitarlo', x + w / 2, y + h - 4, '#2a4a56', 6, 'center');
     return;
