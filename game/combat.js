@@ -127,10 +127,10 @@ const COMBAT_UNITS = {
     pattern: [[0, 2, 0, 1], [3, 0, 2, 0], [1, 3, 0, 2]],
     defeat: 'La pantalla de The Disconnected Operator se apaga para siempre.',
     pages: [
-      { name: 'Latigazo de cable', dice: [['slash', 4, 7], ['slash', 3, 6]], inflict: { burn: 2 } },
+      { name: 'Latigazo de cable', dice: [['slash', 4, 7], ['slash', 3, 6]], inflict: { para: 1 } },
       { name: 'Descarga', dice: [['pierce', 6, 10]], inflict: { para: 2 } },
-      { name: 'Enredo', dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 5]], inflict: { burn: 1 } },
-      { name: 'Sobrecarga', dice: [['pierce', 5, 9], ['counter', 4, 7]], inflict: { para: 1, burn: 1 } },
+      { name: 'Enredo', dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 5]] },
+      { name: 'Sobrecarga', dice: [['pierce', 5, 9], ['counter', 4, 7]], inflict: { para: 1 } },
     ],
   },
   // ZAYIN (L Corp branch): a soda machine kept by shrimp. Two pages a turn on a fixed cycle.
