@@ -23,6 +23,26 @@ const SAVE = {
 };
 SAVE.load();
 
+// The Android app opens this web version and, the first time, hands over the
+// save the old APK kept on the phone (#migrate=DE1:...). It is imported only
+// once, and only if this version has no progress yet, so nothing is overwritten.
+(function migrateFromApp() {
+  const m = location.hash.match(/^#migrate=(.+)$/);
+  if (!m) return;
+  try {
+    const hasProgress = Object.keys(SAVE._data).some(k => k.startsWith('done_'));
+    if (!SAVE.get('app_migrated') && !hasProgress) {
+      const code = decodeURIComponent(m[1]);
+      if (code.startsWith('DE1:')) {
+        const data = JSON.parse(decodeURIComponent(escape(atob(code.slice(4)))));
+        if (data && typeof data === 'object') { SAVE._data = data; }
+      }
+    }
+    SAVE.save({ app_migrated: true });
+  } catch (e) { SAVE.save({ app_migrated: true }); }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+
 // Graphics presets; every value can also be changed one by one in Ajustes → Video
 const QUALITY = {
   baja:  { integer: false, pixelGrid: false, bloom: 0, particles: 1, shadows: false, grade: false, grain: false },

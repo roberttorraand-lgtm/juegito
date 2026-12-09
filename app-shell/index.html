@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>La Distorsión Externa</title>
+<!--
+  App shell of the Android APK. The game itself is not bundled: the app opens
+  the web version (GitHub Pages) inside its own window, so every update reaches
+  players the next time they open it, without installing anything. The web
+  version keeps a copy on the phone (service worker), so it also plays offline
+  after the first launch.
+
+  The first time, the save that the old APK kept on the phone is handed to the
+  web version (#migrate=...), which imports it once if it has no progress yet.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #07060a; color: #d8d0c0; font-family: monospace;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    -webkit-tap-highlight-color: transparent; user-select: none; }
+  h1 { font-size: 20px; letter-spacing: 3px; color: #e8e0d0; margin: 0 0 6px; }
+  .sub { color: #c0283a; font-size: 12px; letter-spacing: 2px; }
+  .msg { margin-top: 22px; font-size: 13px; color: #a8a0a0; min-height: 34px; }
+  .bar { width: 160px; height: 3px; background: #1a1418; margin: 14px auto 0; overflow: hidden; }
+  .bar i { display: block; width: 40%; height: 100%; background: #c0283a; animation: m 1.1s infinite ease-in-out; }
+  @keyframes m { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  button { margin-top: 16px; background: #1a1016; color: #ffd060; border: 1px solid #8a6030; padding: 8px 18px;
+    font: inherit; letter-spacing: 1px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div>
+  <h1>LA DISTORSIÓN EXTERNA</h1>
+  <div class="sub">PROJECT MOON FAN GAME</div>
+  <div class="bar" id="bar"><i></i></div>
+  <div class="msg" id="msg">Cargando la última versión…</div>
+  <button id="retry" class="hidden">REINTENTAR</button>
+</div>
+<script>
+  // where the game lives (a ?remote= parameter overrides it, for testing)
+  const REMOTE = new URLSearchParams(location.search).get('remote') || 'https://roberttorraand-lgtm.github.io/juegito/';
+  const SAVE_KEY = 'distorsion-externa-save';
+  const msg = document.getElementById('msg'), retry = document.getElementById('retry'), bar = document.getElementById('bar');
+
+  function target() {
+    let url = REMOTE + (REMOTE.includes('?') ? '&' : '?') + 'app=1';
+    // the old APK's save, handed over to the web version (it imports it only once)
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw && raw !== '{}') url += '#migrate=' + encodeURIComponent('DE1:' + btoa(unescape(encodeURIComponent(raw))));
+    } catch (e) {}
+    return url;
+  }
+  function go() { localStorage.setItem('shell_launched', '1'); location.replace(target()); }
+
+  async function start() {
+    retry.classList.add('hidden'); bar.classList.remove('hidden');
+    msg.textContent = 'Cargando la última versión…';
+    // once it has been opened, the web version keeps itself on the phone and works offline
+    if (localStorage.getItem('shell_launched')) return go();
+    try {
+      const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
+      await fetch(REMOTE, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal });
+      go();
+    } catch (e) {
+      bar.classList.add('hidden');
+      msg.textContent = 'La primera vez necesitas conexión a internet para descargar el juego.';
+      retry.classList.remove('hidden');
+    }
+  }
+  retry.addEventListener('click', start);
+  start();
+</script>
+</body>
+</html>
