@@ -101,8 +101,8 @@ const COMBAT_UNITS = {
     kind: 'corrupted', bg: 'arena', height: 72, bx: 258, by: 106, scale: 0.58,
     defeat: 'El empleado distorsionado ha caído.',
     pages: [
-      { name: 'Tajo dentado', dice: [['slash', 4, 8], ['slash', 3, 7]], inflict: { tremor: 1 } },
-      { name: 'Embestida ciega', dice: [['blunt', 7, 11]], inflict: { tremor: 3 }, burst: true },
+      { name: 'Tajo dentado', dice: [['slash', 4, 8], ['slash', 3, 7]], inflict: { burn: 1 } },
+      { name: 'Embestida ciega', dice: [['blunt', 7, 11]], inflict: { burn: 3 } },
       { name: 'Grito distorsionado', dice: [['pierce', 2, 5], ['pierce', 2, 5], ['pierce', 2, 5]] },
       { name: 'Coraza E.G.O.', dice: [['block', 5, 9], ['counter', 4, 7]] },
     ],
