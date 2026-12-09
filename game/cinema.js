@@ -631,12 +631,16 @@ async function egoCinematic(s, T, stats) {
   // area finishers also hit one other enemy at random
   const others = script.aoe ? (T.team === 'enemy' ? CB.enemies : CB.allies).filter(u => u !== T && alive(u)) : [];
   const T2 = others.length ? others[Math.floor(Math.random() * others.length)] : null;
+  // what each finisher hit leaves on the target (it can differ per character)
+  const inflict = (w.inflictBy && w.inflictBy[U.id]) || w.inflict;
+  const burst = !!(w.burstBy && w.burstBy[U.id]);
   CB.stMul = script.stMul || 1;
   if (CB.instant || !a || !ta) {
     for (const r of coins) {
       const dealt = resolveHit(T, r, stats, U);
-      if (dealt > 0 && w.inflict) for (const k in w.inflict) addStatus(T, k, w.inflict[k]);
-      if (T2) resolveHit(T2, r, stats, U);
+      if (dealt > 0 && inflict) for (const k in inflict) addStatus(T, k, inflict[k]);
+      if (dealt > 0 && burst) tremorBurst(T);
+      if (T2 && resolveHit(T2, r, stats, U) > 0 && inflict) for (const k in inflict) addStatus(T2, k, inflict[k]);
     }
     CB.stMul = 1;
     return;
@@ -692,9 +696,14 @@ async function egoCinematic(s, T, stats) {
       if (roll > 0) {
         const dealt = resolveHit(T, roll, stats, U);
         dealtTotal += dealt || 0;
-        if (dealt > 0 && w.inflict) for (const k in w.inflict) addStatus(T, k, w.inflict[k]);
+        if (dealt > 0 && inflict) for (const k in inflict) addStatus(T, k, inflict[k]);
+        if (dealt > 0 && burst) tremorBurst(T);
         // area: the same blow lands on the second enemy
-        if (o.area && T2 && alive(T2)) { dealtTotal += resolveHit(T2, roll, stats, U) || 0; }
+        if (o.area && T2 && alive(T2)) {
+          const d2 = resolveHit(T2, roll, stats, U) || 0;
+          dealtTotal += d2;
+          if (d2 > 0 && inflict) for (const k in inflict) addStatus(T2, k, inflict[k]);
+        }
       }
       if (alive(T)) react(c, o.react || { kb: 3 + p * 2, tilt: 0.1 + p * 0.04 });
       if (o.area && T2 && ta2 && alive(T2)) react(c, o.react2 || o.react || { kb: 8, tilt: 0.2 }, { ta: ta2, T: T2 });
@@ -1082,8 +1091,8 @@ const FINISHERS = {
   } },
 
   // Gonza: fires backwards; the blast throws him forward and he rams the
-  // enemy with the launcher's stock. Double stagger damage.
-  'cohete:gonza': { col: '#4ad8ff', band: '#0a3a4a', name: 'PROPULSIÓN CARBONATADA', cutPose: 'aim', stMul: 2, marks: [5], async run(c) {
+  // enemy with the launcher's stock. Tremor 4 and a Tremor Burst.
+  'cohete:gonza': { col: '#4ad8ff', band: '#0a3a4a', name: 'PROPULSIÓN CARBONATADA', cutPose: 'aim', marks: [5], async run(c) {
     const a = c.a;
     await chargeUp(c, 'soda', 600, 'hold');
     // turns his back to the enemy and points the launcher behind him, low
@@ -1115,8 +1124,7 @@ const FINISHERS = {
     debris('px', at.x, at.y, 12, { angle: away(c, 0.6), speed: 2.6, cols: ['#d8e4ec', '#9aaab8', '#ffffff', '#c8283a'], size: 1.5, bounce: 0.45 });
     debris('foam', at.x, at.y, 8, { angle: away(c, 1), speed: 1, cols: SODA, size: 1.5, life: 70 });
     fx('ring2', at.x, at.y, 320, { r: 22, col: '#ffd060' });
-    c.word('¡¡ATURDIDO!!', { size: 15, col: '#ffd060', dy: -14 });
-    c.word('¡BONK!', { size: 18, col: '#ffffff', dy: 4 });
+        c.word('¡BONK!', { size: 18, col: '#ffffff', dy: 4 });
     // tumbles and skids to a stop
     await c.f({ pose: 'land', x: c.at('butt', 8) - 6, y: 0, tilt: -0.1, sq: 0.1, ms: 90 });
     dust(c.U, 8, -c.dir); SFX.play('scrape');

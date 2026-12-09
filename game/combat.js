@@ -2042,8 +2042,13 @@ function unitPages(u) {
   return list;
 }
 // a plain description of a page from its dice and effects (or its own text)
-function pageDesc(pg) {
-  if (pg.ego) return `Ultimate E.G.O, una vez por combate. Choca con tantas monedas como el rival a potencia fija ${pg.ego.clashPower || 6}, sin hacer daño; si gana, su animación hace el daño.`;
+function pageDesc(pg, unit) {
+  if (pg.ego) {
+    const inf = (pg.ego.inflictBy && unit && pg.ego.inflictBy[unit.id]) || pg.ego.inflict;
+    const tail = inf ? ' Cada golpe del remate inflige ' + STATUS_ORDER.filter(k => inf[k]).map(k => `${STATUS[k].name} ${stN(inf[k])}`).join(' y ') + '.' : '';
+    const bst = pg.ego.burstBy && unit && pg.ego.burstBy[unit.id] ? ' Su remate provoca un Estallido de temblor.' : '';
+    return `Ultimate E.G.O, una vez por combate. Choca con tantas monedas como el rival a potencia fija ${pg.ego.clashPower || 6}, sin hacer daño; si gana, su animación hace el daño.` + tail + bst;
+  }
   if (pg.desc) return pg.desc;
   const off = pg.dice.filter(d => DIE[d[0]].off).length, def = pg.dice.length - off;
   let t = off && def ? 'Ataca y se defiende.' : off ? (off > 1 ? `Ataca ${off} veces.` : 'Un solo golpe.') : 'Página de defensa.';
@@ -2107,7 +2112,7 @@ function drawUnitInfo(t) {
     txt(`${a}-${b} ${DIE[ty].name}${g === 'gun' ? ' · bala' : ''}`, cx + 8, dy + 5, '#e8e4dc', 7);
     dy += 8;
   });
-  wrap(pageDesc(pg), cw, 6).slice(0, 5).forEach(ln => { txt(ln, cx, dy + 6, '#a8a0a0', 6); dy += 6; });
+  wrap(pageDesc(pg, u), cw, 6).slice(0, 5).forEach(ln => { txt(ln, cx, dy + 6, '#a8a0a0', 6); dy += 6; });
 }
 
 // ---- status icons above the head (world space), with their number, and

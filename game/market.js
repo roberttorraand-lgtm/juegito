@@ -32,6 +32,8 @@ const RISK_ORDER = ['ZAYIN', 'TETH', 'HE', 'WAW', 'ALEPH'];
 const PULL_COST = 100, ENK_PER_EPISODE = 1000, PITY = 80;
 
 // The E.G.O weapons. Each entry: { id, name, risk, kind, abno, desc, dice, clashPower }.
+//  inflict     statuses each finisher hit leaves; inflictBy: { unit: {...} } overrides it per character
+//  burstBy     { unit: true }: that character's finisher hits also burst the tremor
 //  kind        icon and generic moves
 //  dice        the damage the finisher deals (only the finisher deals damage)
 //  clashPower  the fixed power of every coin in the special E.G.O clash; the
@@ -44,11 +46,12 @@ const EGO_WEAPONS = [
   { id: 'latigo', name: 'Látigo electrificado', risk: 'ZAYIN', kind: 'whip', abno: 'The Disconnected Operator', clashPower: 6,
     desc: 'Un cable pelado con mango aislante. Cada azote suelta una descarga. Choque: potencia fija 6.',
     dice: [['slash', 3, 5], ['slash', 3, 5], ['slash', 3, 6]] },
-  { id: 'hacha', name: 'Hacha de batalla de pantalla', risk: 'ZAYIN', kind: 'axe', abno: 'The Disconnected Operator', clashPower: 7, inflict: { bleed: 4 },
+  { id: 'hacha', name: 'Hacha de batalla de pantalla', risk: 'ZAYIN', kind: 'axe', abno: 'The Disconnected Operator', clashPower: 7, inflict: { bleed: 4 }, inflictBy: { gonza: { bleed: 2 } },
     desc: 'Un monitor viejo afilado como un hacha. Pesa muchísimo. Choque: potencia fija 7.',
     dice: [['blunt', 6, 9], ['blunt', 5, 8]] },
   { id: 'cohete', name: 'Lanzacohetes de soda', risk: 'TETH', kind: 'rocket', abno: 'Opened Can of WellCheers', clashPower: 8, stage: 'soda',
-    desc: 'Dispara latas de WellCheers agitadas hasta reventar. Lobelto: daño en área (2 enemigos). Gonza: x2 de aturdimiento. Choque: potencia fija 8.',
+    inflictBy: { lobelto: { burn: 10 }, gonza: { tremor: 4 } }, burstBy: { gonza: true },
+    desc: 'Dispara latas de WellCheers agitadas hasta reventar. Lobelto: daño en área a 2 enemigos y Quemadura 10 a cada uno. Gonza: Temblor 4 y Estallido. Choque: potencia fija 8.',
     dice: [['blunt', 7, 11], ['blunt', 6, 10]] },
 ];
 const EGO_BY_ID = Object.fromEntries(EGO_WEAPONS.map(w => [w.id, w]));
