@@ -52,8 +52,8 @@ const EGO_WEAPONS = [
     desc: 'Un monitor viejo afilado como un hacha. Pesa muchísimo. Choque: potencia fija 7.',
     dice: [['blunt', 6, 9], ['blunt', 5, 8]] },
   { id: 'cohete', name: 'Lanzacohetes de soda', risk: 'TETH', kind: 'rocket', abno: 'Opened Can of WellCheers', clashPower: 8, stage: 'soda',
-    inflictBy: { lobelto: { burn: 10 }, gonza: { tremor: 4 } }, burstBy: { gonza: true },
-    desc: 'Dispara latas de WellCheers agitadas hasta reventar. Lobelto: daño en área a 2 enemigos y Quemadura 10 a cada uno. Gonza: Temblor 4 y Estallido. Choque: potencia fija 8.',
+    inflictBy: { lobelto: { burn: 6 }, gonza: { tremor: 4 } }, burstBy: { gonza: true },
+    desc: 'Dispara latas de WellCheers agitadas hasta reventar. Lobelto: daño en área a 2 enemigos y Quemadura 6 a cada uno. Gonza: Temblor 4 y Estallido. Choque: potencia fija 8.',
     dice: [['blunt', 7, 11], ['blunt', 6, 10]] },
 ];
 const EGO_BY_ID = Object.fromEntries(EGO_WEAPONS.map(w => [w.id, w]));
