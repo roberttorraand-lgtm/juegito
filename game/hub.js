@@ -1038,6 +1038,7 @@ function hitTest(lx, ly, bx, by, bw, bh) {
 
 cv.addEventListener('click', (e) => {
   if (G.mode !== 'hub' || G.hubView !== 'main') return;
+  if (G.dragEnd && performance.now() - G.dragEnd < 250) return;   // the end of a scroll drag
   const { x, y } = canvasToLogical(e.clientX, e.clientY);
 
   const bounds = getNavBtnBounds();
@@ -1050,7 +1051,7 @@ cv.addEventListener('click', (e) => {
     }
   }
 
-  if (G.hubTab === 'mercado' || G.hubTab === 'pecadores') {
+  if (G.hubTab === 'mercado' || G.hubTab === 'pecadores' || G.hubTab === 'taller') {
     if (G.pull) { pullClick(); return; }
     G.hubMouse = { x, y };
     const h = [...(G.hubHits || [])].reverse().find(r => hitTest(x, y, r.x, r.y, r.w - 0.01, r.h - 0.01));
@@ -1079,7 +1080,7 @@ cv.addEventListener('mousemove', (e) => {
   if (G.mode !== 'hub' || G.hubView !== 'main') return;
   const { x, y } = canvasToLogical(e.clientX, e.clientY);
   G.hubMouse = { x, y };
-  if (G.hubTab === 'mercado' || G.hubTab === 'pecadores' || (G.hubTab === 'mapa' && MAP_MODES[G.mapModeSel].id === 'raid')) {
+  if (G.hubTab === 'mercado' || G.hubTab === 'pecadores' || G.hubTab === 'taller' || (G.hubTab === 'mapa' && MAP_MODES[G.mapModeSel].id === 'raid')) {
     cv.style.cursor = (G.hubHits || []).some(r => hitTest(x, y, r.x, r.y, r.w - 0.01, r.h - 0.01)) ? 'pointer' : 'default';
   }
   if (G.hubTab === 'ventana') {

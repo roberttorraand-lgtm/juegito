@@ -274,17 +274,16 @@ function drawModDetail(sl, t) {
       ['No tienes armas E.G.O.', unlocked('gacha') ? 'Consíguelas en el Gacha.' : 'Llegarán con la historia.'].forEach((l, i) => txt(l, x + w / 2, yy + 8 + i * 8, '#4a7a88', 7, 'center'));
       return;
     }
-    owned.slice(0, 7).forEach((wp, i) => {
-      const ry = yy + i * 10;
+    scrollList('egoList', x + 3, yy, w - 6, y + h - 4 - yy, owned.length * 10, (top) => owned.forEach((wp, i) => {
+      const ry = top + i * 10;
       const mine = eq[PEC.sel] === wp.id;
       const holder = Object.keys(eq).find(k => eq[k] === wp.id && k !== PEC.sel);
-      const hv = hubHit(x + 3, ry, w - 6, 9, () => equipWeapon(PEC.sel, mine ? null : wp.id));
-      rect(x + 3, ry, w - 6, 9, mine ? '#2a0a1e' : hv ? '#0e2028' : '#0a141c');
+      const hv = hubHit(x + 3, ry, w - 9, 9, () => equipWeapon(PEC.sel, mine ? null : wp.id));
+      rect(x + 3, ry, w - 9, 9, mine ? '#2a0a1e' : hv ? '#0e2028' : '#0a141c');
       rect(x + 3, ry, 2, 9, egoCol(wp));
       txtFit(wp.name, x + 8, ry + 7, mine ? '#ffffff' : '#c8dce4', 7, w - 34);
-      txt(mine ? 'ON' : holder && W$.free(wp.id) <= 0 ? (holder === 'gonza' ? 'GON' : 'LOB') : `x${W$.count(wp.id)}`, x + w - 5, ry + 7, mine ? CY.mag : '#4a7a88', 7, 'right');
-    });
-    if (owned.length > 7) txt(`+${owned.length - 7} más`, x + w / 2, yy + 76, '#4a7a88', 7, 'center');
+      txt(mine ? 'ON' : holder && W$.free(wp.id) <= 0 ? (holder === 'gonza' ? 'GON' : 'LOB') : `x${W$.count(wp.id)}`, x + w - 8, ry + 7, mine ? CY.mag : '#4a7a88', 7, 'right');
+    }));
   } else {
     txt('MEJORAS DISPONIBLES', x + 5, yy + 2, '#4a7a88', 7);
     ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t / 400);

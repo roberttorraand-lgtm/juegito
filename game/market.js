@@ -247,10 +247,74 @@ function drawWallet(x, y, right) {
 
 // generic clickable areas for the market and Pecadores screens
 function hubHit(x, y, w, h, fn, hoverKey) {
+  // inside a scrolling list only the visible part of a row can be hit
+  if (G.clip) {
+    const c = G.clip, y0 = Math.max(y, c.y), y1 = Math.min(y + h, c.y + c.h);
+    if (y1 <= y0) return false;
+    y = y0; h = y1 - y0;
+  }
   G.hubHits.push({ x, y, w, h, fn });
   const m = G.hubMouse;
   return !!m && m.x >= x && m.x < x + w && m.y >= y && m.y < y + h;
 }
+
+// ---------------------------------------------------------------------
+//  Scrolling lists in the hub canvas: draw(top) draws the rows starting at
+//  top (already shifted by the scroll); drag with a finger or the mouse, or
+//  use the wheel. A thin bar on the right shows where you are.
+// ---------------------------------------------------------------------
+const SCROLL = {};
+function scrollList(key, x, y, w, h, contentH, draw) {
+  const S = SCROLL[key] || (SCROLL[key] = { y: 0, v: 0 });
+  S.max = Math.max(0, contentH - h);
+  // a flick keeps gliding for a moment
+  if (!G.drag && Math.abs(S.v) > 0.05) { S.y += S.v; S.v *= 0.9; } else if (!G.drag) S.v = 0;
+  S.y = Math.max(0, Math.min(S.max, S.y));
+  S.area = { x, y, w, h, at: performance.now() };
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  G.clip = { x, y, w, h };
+  draw(y - S.y);
+  G.clip = null;
+  ctx.restore();
+  if (S.max > 0) {
+    const th = Math.max(8, h * h / contentH), ty = y + (h - th) * S.y / S.max;
+    rect(x + w - 2, y, 2, h, '#1a1620'); rect(x + w - 2, ty, 2, th, '#c09050');
+    // soft fades where rows continue out of view
+    if (S.y > 1) { ctx.globalAlpha = 0.7; rect(x, y, w - 3, 2, '#000'); ctx.globalAlpha = 1; }
+    if (S.y < S.max - 1) { ctx.globalAlpha = 0.7; rect(x, y + h - 2, w - 3, 2, '#000'); ctx.globalAlpha = 1; }
+  }
+}
+function scrollAt(px, py) {
+  for (const k in SCROLL) {
+    const S = SCROLL[k], a = S.area;
+    if (a && S.max > 0 && performance.now() - a.at < 200 && px >= a.x && px < a.x + a.w && py >= a.y && py < a.y + a.h) return S;
+  }
+  return null;
+}
+cv.addEventListener('wheel', (e) => {
+  if (G.mode !== 'hub') return;
+  const p = canvasToLogical(e.clientX, e.clientY), S = scrollAt(p.x, p.y);
+  if (!S) return;
+  e.preventDefault();
+  S.y = Math.max(0, Math.min(S.max, S.y + e.deltaY * 0.15)); S.v = 0;
+}, { passive: false });
+cv.addEventListener('pointerdown', (e) => {
+  if (G.mode !== 'hub') return;
+  const p = canvasToLogical(e.clientX, e.clientY), S = scrollAt(p.x, p.y);
+  if (S) G.drag = { S, y0: p.y, s0: S.y, last: p.y, moved: false };
+});
+cv.addEventListener('pointermove', (e) => {
+  const D = G.drag;
+  if (!D) return;
+  const p = canvasToLogical(e.clientX, e.clientY);
+  if (Math.abs(p.y - D.y0) > 3) D.moved = true;
+  if (D.moved) { D.S.v = D.last - p.y; D.S.y = Math.max(0, Math.min(D.S.max, D.s0 - (p.y - D.y0))); }
+  D.last = p.y;
+});
+window.addEventListener('pointerup', () => {
+  if (G.drag && G.drag.moved) G.dragEnd = performance.now();   // that was a scroll, not a tap
+  G.drag = null;
+});
 function hubButton(x, y, w, h, label, fn, on = true, col = '#c0283a') {
   const hv = on && hubHit(x, y, w, h, on ? fn : () => SFX.play('error'));
   if (!on) hubHit(x, y, w, h, () => SFX.play('error'));
@@ -376,16 +440,16 @@ function drawHistoryTab(b, t) {
   txt(`Colección: ${owned}/${EGO_WEAPONS.length} armas · ${SAVE.get('pulls', 0)} extracciones`, b.x + 2, b.y + 7, '#c8b0e8', 7);
   rect(b.x + 2, b.y + 9, b.w - 4, 2, '#2a1830'); rect(b.x + 2, b.y + 9, Math.round((b.w - 4) * owned / EGO_WEAPONS.length), 2, RISK.WAW.col);
   if (!log.length) { txt('Aún no has extraído nada.', b.x + b.w / 2, b.y + 50, '#6a6070', 8, 'center'); return; }
-  log.slice(0, 20).forEach((e, i) => {
+  const list = log.filter(e => EGO_BY_ID[e.id]);
+  scrollList('history', b.x, b.y + 13, b.w, b.h - 14, Math.ceil(list.length / 2) * 10, (top) => list.forEach((e, i) => {
     const w = EGO_BY_ID[e.id];
-    if (!w) return;
     const col = i % 2, row = Math.floor(i / 2);
-    const x = b.x + col * (b.w / 2), y = b.y + 14 + row * 10;
+    const x = b.x + col * (b.w / 2), y = top + 1 + row * 10;
     rect(x, y, b.w / 2 - 2, 9, row % 2 ? '#14101a' : '#18141e');
     rect(x, y, 2, 9, egoCol(w));
     txtFit(w.name, x + 5, y + 7, RISK_ORDER.indexOf(w.risk) >= 3 ? egoCol(w) : '#e8e4dc', 7, b.w / 2 - 30);
-    txt(w.risk, x + b.w / 2 - 4, y + 7, egoCol(w), 6, 'right');
-  });
+    txt(w.risk, x + b.w / 2 - 6, y + 7, egoCol(w), 6, 'right');
+  }));
 }
 
 function drawExtractTab(b, t) {
@@ -411,12 +475,12 @@ function drawExtractTab(b, t) {
   }
   // what the machine holds right now
   txt('CONTENIDO:', b.x + 4, y + 6, '#8a8070', 7);
-  const cols = 2, cw = (b.w - 8) / cols, rows = Math.max(1, Math.floor((b.y + 78 - y - 8) / 9));
-  EGO_WEAPONS.slice(0, cols * rows).forEach((w, i) => {
-    const x = b.x + 4 + (i % cols) * cw, yy = y + 9 + Math.floor(i / cols) * 9;
+  const cols = 2, cw = (b.w - 10) / cols;
+  scrollList('contents', b.x + 4, y + 8, b.w - 8, b.y + 78 - y - 8, Math.ceil(EGO_WEAPONS.length / cols) * 9, (top) => EGO_WEAPONS.forEach((w, i) => {
+    const x = b.x + 4 + (i % cols) * cw, yy = top + 1 + Math.floor(i / cols) * 9;
     egoIcon(w.kind, x + 4, yy + 3, 0.5, egoCol(w));
-    txtFit(w.name, x + 10, yy + 6, W$.count(w.id) ? '#e8e4dc' : '#a09890', 7, cw - 14);
-  });
+    txtFit(w.name, x + 10, yy + 6, W$.count(w.id) ? '#e8e4dc' : '#a09890', 7, cw - 16);
+  }));
   const e = W$.enk();
   hubButton(b.x + 4, b.y + 80, 82, 16, '', () => extract(1), e >= PULL_COST);
   hubButton(b.x + 92, b.y + 80, 82, 16, '', () => extract(10), e >= PULL_COST * 10, '#d8a830');
@@ -432,15 +496,15 @@ function drawSellTab(b, t) {
   txt('Vende armas E.G.O por Ahn (las equipadas no).', b.x + 2, b.y + 7, '#a09080', 7);
   const owned = EGO_WEAPONS.filter(w => W$.count(w.id));
   if (!owned.length) txt('No tienes armas E.G.O.', b.x + b.w / 2, b.y + 40, '#6a6070', 8, 'center');
-  owned.forEach((w, i) => {
-    const y = b.y + 11 + i * 10;
-    rect(b.x, y, b.w, 9, i % 2 ? '#14101a' : '#18141e');
+  scrollList('sell', b.x, b.y + 10, b.w, b.h - 22, owned.length * 10, (top) => owned.forEach((w, i) => {
+    const y = top + 1 + i * 10;
+    rect(b.x, y, b.w - 3, 9, i % 2 ? '#14101a' : '#18141e');
     riskChip(w.risk, b.x + 2, y + 1, 26);
-    txt(w.name, b.x + 32, y + 7, '#e8e4dc', 8);
-    txt(`x${W$.count(w.id)}`, b.x + 100, y + 7, '#a09080', 7);
+    txtFit(w.name, b.x + 32, y + 7, '#e8e4dc', 8, b.w - 32 - 76);
+    txt(`x${W$.count(w.id)}`, b.x + b.w - 60, y + 7, '#a09080', 7, 'right');
     const ok = W$.free(w.id) > 0;
-    hubButton(b.x + b.w - 54, y + 1, 52, 8, ok ? `+${RISK[w.risk].sell}` : 'EQUIPADA', () => sellWeapon(w.id), ok, '#a08030');
-  });
+    hubButton(b.x + b.w - 56, y + 1, 52, 8, ok ? `+${RISK[w.risk].sell}` : 'EQUIPADA', () => sellWeapon(w.id), ok, '#a08030');
+  }));
   txt('Los Ahn se usarán en el Workshop.', b.x + b.w / 2, b.y + b.h - 4, '#6a6070', 7, 'center');
 }
 
@@ -558,8 +622,8 @@ function drawRaidPanel(t) {
   txt('MINI RAID · PRUEBAS', x + 6, my + 9, '#c09050', 9);
   drawWallet(x + w - 74, my + 3);
   txt('Combates repetibles que dan Enkephalina para el Gacha.', x + 6, my + 21, '#8a8070', 7);
-  RAIDS.forEach((r, i) => {
-    const y = my + 26 + i * 27, h = 24;
+  scrollList('raids', x, my + 25, w, mh - 36, RAIDS.length * 27, (top) => RAIDS.forEach((r, i) => {
+    const y = top + 1 + i * 27, h = 24;
     const hv = hubHit(x + 4, y, w - 8, h, () => startRaid(r));
     rect(x + 4, y, w - 8, h, hv ? '#2a1420' : '#16121c');
     rect(x + 4, y, 2, h, hv ? '#ff6a78' : '#c0283a');
@@ -569,8 +633,9 @@ function drawRaidPanel(t) {
     rect(x + w - 66, y + 7, 4, 4, '#5ae0c0');
     txt(`+${r.reward}`, x + w - 59, y + 12, '#c8fff0', 8);
     txt(hv ? 'LUCHAR ▶' : '', x + w - 10, y + 20, '#ffd060', 7, 'right');
-  });
-  txt(`Victorias: ${SAVE.get('raid_wins', 0)}`, x + 6, my + mh - 4, '#5d5850', 7);
+  }));
+  rect(x, my + mh - 11, w, 11, '#0c0a14');
+  txt(`Victorias: ${SAVE.get('raid_wins', 0)}`, x + 6, my + mh - 3, '#5d5850', 7);
 }
 
 // ---------------------------------------------------------------------

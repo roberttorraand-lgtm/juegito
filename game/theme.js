@@ -175,7 +175,8 @@ drawHandCard = function (r, hv, d) {
   if (on) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 160); line(x - 1, y - 1, x + w - 5, y - 1, LB.goldHi); ctx.globalAlpha = 1; }
   // name
   // as many name lines as the coins leave room for
-  const room = Math.max(1, Math.floor((h - 14 - pg.dice.length * 7) / 7));
+  const nd = pg.dice.length;
+  const room = nd >= 3 ? 1 : Math.max(1, Math.floor((h - 14 - nd * 7) / 7));
   const lines = wrap(pg.name, w - 6, 8);
   if (lines.length > room) { const ln = lines.slice(0, room); ln[room - 1] = lines.slice(room - 1).join(' '); lines.length = 0; lines.push(...ln); }
   lines.forEach((ln, k) => {
@@ -194,7 +195,9 @@ drawHandCard = function (r, hv, d) {
   // coins: one per die, coloured by type, with the range
   pg.dice.forEach((die, k) => {
     const [ty, a, b] = die;
-    const ry = y + h - 7 - (pg.dice.length - 1 - k) * 7;
+    // the coins stay in the lower part of the card, under the name, however many there are
+    const step = Math.min(7, (h - 30) / Math.max(1, nd - 1));
+    const ry = y + h - 6 - (nd - 1 - k) * step;
     disc(x + 5, ry - 1, 3, '#000'); disc(x + 5, ry - 1, 2, DIE[ty].col);
     txt(`${a}-${b}`, x + 10, ry + 2, '#d8d0c0', 7);
     if (isGun(die)) { rect(x + w - 6, ry - 3, 2, 4, d.unit.ammo ? '#e8c060' : '#6a6070'); rect(x + w - 6, ry - 4, 2, 1, '#b08030'); }

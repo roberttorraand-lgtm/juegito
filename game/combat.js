@@ -2110,9 +2110,11 @@ function drawStatuses(u, t) {
   if (!list.length) return;
   // under the fighter: below an ally's health bar, below an enemy's feet
   // (and its small plate when there are several enemies)
-  const a = actorOf(u), w = 14;
+  const a = actorOf(u), w = 14, ax = a ? a.x + (a.ox || 0) : u.bx;
   const below = u.team === 'ally' ? 13 : CB.enemies.length > 1 ? 13 : 2;
-  let x = Math.round((a ? a.x + (a.ox || 0) : u.bx) - list.length * w / 2), y = Math.round(u.by + below);
+  // allies: the row ends under their own bar and grows left, clear of the
+  // other ally's numbers and of Gonza's bullet count; enemies: centred
+  let x = Math.round(u.team === 'ally' ? ax + 15 - list.length * w : ax - list.length * w / 2), y = Math.round(u.by + below);
   const m = ctx.getTransform();
   for (const k of list) {
     rect(x - 1, y - 1, w - 1, 9, '#0c0a10cc');
