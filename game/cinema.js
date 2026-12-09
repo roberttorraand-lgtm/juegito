@@ -633,7 +633,11 @@ async function egoCinematic(s, T, stats) {
   const T2 = others.length ? others[Math.floor(Math.random() * others.length)] : null;
   CB.stMul = script.stMul || 1;
   if (CB.instant || !a || !ta) {
-    for (const r of coins) { resolveHit(T, r, stats, U); if (T2) resolveHit(T2, r, stats, U); }
+    for (const r of coins) {
+      const dealt = resolveHit(T, r, stats, U);
+      if (dealt > 0 && w.inflict) for (const k in w.inflict) addStatus(T, k, w.inflict[k]);
+      if (T2) resolveHit(T2, r, stats, U);
+    }
     CB.stMul = 1;
     return;
   }
