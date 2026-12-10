@@ -1743,8 +1743,9 @@ function drawTokenBody(d, t) {
     const [, a, b] = d.page.dice[0];
     tag(`${a}-${b}`, lx, ly, '#ffd060', al);
   } else if (u.rebooting) {
-    txt('...', x, y + 2, '#9ac0ff', 10, 'center');
-    tag('REINICIO', lx, ly, '#9ac0ff', al);
+    const col = u.charging ? '#ff6a3a' : '#9ac0ff';
+    txt('...', x, y + 2, col, 10, 'center');
+    tag(u.charging ? 'CARGA' : 'REINICIO', lx, ly, col, al);
   } else {
     txt('?', x, y + 3, '#6a6070', 10, 'center');
   }
@@ -2009,7 +2010,8 @@ const HELP = [
   ['ATURDIR', 'Los golpes bajan la barra amarilla; a 0 el objetivo no actúa y recibe el doble.'],
   ['E.G.O', 'Una vez por combate. Choca sin daño: si gana, su animación hace todo el daño.'],
   ['ESTADOS', 'Quemadura daña al final del turno · Sangrado daña al atacar · Temblor se acumula y un Estallido lo gasta para bajar el aturdimiento · Parálisis: el dado saca su mínimo. Toca un icono para verlo.'],
-  ['TECLAS', '1-4 páginas · Tab siguiente ficha · Q defensa · E E.G.O · A auto · Espacio iniciar'],
+  IS_TOUCH ? ['INFO', 'Toca un personaje para ver su vida, estados y habilidades. Toca INICIAR para resolver el turno.']
+    : ['TECLAS', '1-4 páginas · Tab siguiente ficha · Q defensa · E E.G.O · A auto · Espacio iniciar'],
 ];
 function drawHelp(t) {
   ctx.globalAlpha = 0.85; rect(-OX, 0, VW, H, '#05040a'); ctx.globalAlpha = 1;

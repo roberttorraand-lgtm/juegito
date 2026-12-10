@@ -548,9 +548,11 @@ function drawPull(t) {
     rrect(x, y, cw, ch, c, 2);
     rect(x + 1, y + 1, cw - 2, ch - 2, '#100c14');
     rect(x + 1, y + 1, cw - 2, 2, c);
-    egoIcon(w.kind, x + cw / 2, y + ch * 0.42, n === 1 ? 2.6 : 1.8, c);
-    riskChip(w.risk, x + cw / 2 - 14, y + ch - 20, 28);
+    egoIcon(w.kind, x + cw / 2, y + ch * (n === 1 ? 0.42 : 0.47), n === 1 ? 2.6 : 1.7, c);
     const nl = wrap(w.name, cw - 4, 7);
+    // small cards: the risk chip goes in the top corner, clear of a two-line name
+    if (n === 1) riskChip(w.risk, x + cw / 2 - 14, y + ch - 20, 28);
+    else riskChip(w.risk, x + cw - 26, y + 4, 24);
     nl.slice(0, 2).forEach((ln, j) => txt(ln, x + cw / 2, y + ch - 9 + j * 6 - (nl.length > 1 ? 3 : 0), '#f0e8d8', 7, 'center'));
     if (r.isNew) { rrect(x + 2, y + 4, 22, 7, '#ffd060', 2); txt('NUEVO', x + 13, y + 10, '#16121a', 7, 'center'); }
     ctx.restore();

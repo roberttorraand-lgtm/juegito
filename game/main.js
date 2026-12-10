@@ -43,6 +43,9 @@ G.mode = 'title'; G.titleAt = performance.now();
   if (got.length) G.notice = { text: `+${ENK_PER_EPISODE * got.length} Enkephalina por los episodios terminados`, start: performance.now() };
 }
 
+// on touch screens the keyboard shortcuts mean nothing
+if (IS_TOUCH) $('hint').textContent = 'Toca para avanzar · LOG, AUTO y SKIP en la caja de texto';
+
 // ---------- Title screen ----------
 // Also the first user gesture, which browsers need before playing audio.
 function leaveTitle() {
@@ -432,7 +435,16 @@ document.addEventListener('keydown', (e) => {
   }
   if (G.mode === 'combat') {
     if (CB.help) { combatKey(e); return; }
-    if (e.key === 'Escape' && !CB.animating) endCombat();
+    if (e.key === 'Escape') {
+      // Esc closes the character card first; leaving the fight needs a second press
+      if (CB.info) { CB.info = null; SFX.play('select'); return; }
+      if (CB.animating) return;
+      if (CB.phase === 'done' || (CB.quitAt && performance.now() - CB.quitAt < 2000)) { CB.quitAt = 0; endCombat(); return; }
+      CB.quitAt = performance.now();
+      spawnAnim('text', 160, 30, 'Pulsa Esc otra vez para salir del combate', '#ffd060', 2000);
+      SFX.play('select');
+      return;
+    }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (tutBlocking()) advanceTut(); else combatExecute(); }
     combatKey(e);
     return;
@@ -546,11 +558,10 @@ function drawAlerts(t) {
   }
 }
 
-// Back from a story fight: keep Gonza's bullets, restore the scene and go on.
+// Back from a story fight: restore the scene and go on (ammo is per fight).
 function storyAfterCombat() {
   const sv = G.storySave;
   if (!sv) { endCombat(); return; }
-  const gonza = CB.allies.find(u => u.gun);
 
   CB.active = false;
   ui.combatUI.classList.add('hidden'); ui.combatUI.innerHTML = '';

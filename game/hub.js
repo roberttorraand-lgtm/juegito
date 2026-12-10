@@ -175,7 +175,7 @@ function showSettings(tab = 'audio', quiet = false) {
       ${tabBtn('video', 'Video')}
       ${tabBtn('datos', 'Datos')}
       <button class="st-back" data-hub="back">← Volver</button>
-      <div class="st-version">v0.3 — Episodios I y II</div>
+      <div class="st-version">v0.3 — Episodios ${epRange(' a ')}</div>
     </div>
     <div class="st-main">
       <div ${panel('audio')}>
@@ -388,13 +388,12 @@ function bindSettingsEvents() {
       const raw = codeEl.value.trim();
       if (!raw.startsWith('DE1:')) throw new Error('bad');
       const data = JSON.parse(decodeURIComponent(escape(atob(raw.slice(4)))));
-      if (!data || typeof data !== 'object') throw new Error('bad');
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('bad');
       localStorage.setItem(SAVE._key, JSON.stringify(data));
-      SAVE.load();
-      for (const k in CFG_DEFAULTS) CFG[k] = SAVE.get('cfg_' + k, CFG_DEFAULTS[k]);
-      resizeCanvas(); applyTextSize();
-      say('Partida cargada.', true);
+      // restart, so the save's settings and every save fix-up run on the new data
+      say('Partida cargada. Reiniciando...', true);
       SFX.play('confirm');
+      setTimeout(() => location.reload(), 700);
     } catch (err) { say('Ese código no es válido.', false); SFX.play('error'); }
   });
   if (codeEl) codeEl.addEventListener('click', (e) => e.stopPropagation());
@@ -689,7 +688,7 @@ function drawVentana(t) {
   ctx.font = '7px VT323, monospace';
   ctx.fillStyle = '#4a3018'; ctx.fillText('DIST.EXT', 12, 125);
   ctx.fillText('v0.3', 22, 133);
-  ctx.fillText('EP.I-II', 18, 141);
+  ctx.fillText('EP.' + epRange('-'), 18, 141);
 
   for (let i = 0; i < 8; i++) {
     const k = Math.floor(t / 300) * 8 + i;
@@ -733,6 +732,8 @@ const EPISODES = [
   { ep: 2, chapter: 1, roman: 'II', title: 'Entrada y documentos', desc: 'Dentro de la vieja sucursal de Lobotomy Corp., Lobelto y Gonza buscan algo con lo que sobrevivir.', x: 156, y: 66 },
   { ep: 3, chapter: 1, roman: 'III', title: 'EGO Extraction Machine', desc: 'Un golpe metálico lleva a Lobelto y Gonza hasta la celda O-05-08, donde una máquina sigue trabajando sola.', x: 206, y: 104 },
 ];
+// 'I-III': the episodes in the game, for the version labels
+function epRange(sep) { const r = EPISODES.map(e => e.roman); return r.length > 1 ? r[0] + sep + r[r.length - 1] : r[0]; }
 const MAP_PANEL = { x: 78, y: 10, w: 152, h: 140 };
 
 function episodeScenes(e) { return SCENES.filter(s => s.ep === e.ep); }
