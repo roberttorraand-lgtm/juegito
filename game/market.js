@@ -29,7 +29,7 @@ const RISK = {
   ALEPH: { col: '#e03040', light: 6, sell: 8000, rate: 0.015 },
 };
 const RISK_ORDER = ['ZAYIN', 'TETH', 'HE', 'WAW', 'ALEPH'];
-const PULL_COST = 100, ENK_PER_EPISODE = 1000, PITY = 80;
+const PULL_COST = 100, ENK_PER_EPISODE = 50, PITY = 80;
 
 // The E.G.O weapons. Each entry: { id, name, risk, kind, abno, desc, dice, clashPower }.
 //  inflict     statuses each finisher hit leaves; inflictBy: { unit: {...} } overrides it per character
@@ -609,16 +609,23 @@ function drawHubNotice(t) {
 // ---------------------------------------------------------------------
 //  Mini raid (testing): repeatable fights that pay Enkephalina
 // ---------------------------------------------------------------------
+// Raid: every fight in a row, weakest to strongest. Health and bullets carry
+// over between fights; each fight won pays Enkephalina at once, 25 more than
+// the one before (25, 50, 75, 100), so it is kept even if a later fight is lost.
 const RAIDS = [
-  { set: 'tut_skeletons', name: 'Esqueletos cableados', place: 'Pasillo de la sucursal', reward: 150, skulls: 1 },
-  { set: 'wellcheers', name: 'Opened Can of WellCheers', place: 'Sucursal de L Corp', reward: 200, skulls: 1 },
-  { set: 'machine', name: 'E.G.O Extraction Machine', place: 'Celda de contención', reward: 250, skulls: 2 },
-  { set: 'corrupted', name: 'Empleado distorsionado', place: 'Callejón del Distrito D', reward: 400, skulls: 3 },
-  { set: 'operator', name: 'The Disconnected Operator', place: 'Celda de contención', reward: 500, skulls: 4 },
+  { set: 'tut_skeletons', name: 'Esqueletos cableados', place: 'Pasillo de la sucursal' },
+  { set: 'wellcheers', name: 'Opened Can of WellCheers', place: 'Sucursal de L Corp' },
+  { set: 'machine', name: 'E.G.O Extraction Machine', place: 'Celda de contención' },
+  { set: 'operator', name: 'The Disconnected Operator', place: 'Celda de contención' },
 ];
-function startRaid(r) {
+const RAID_BASE = 25, RAID_STEP = 25;
+const raidPay = (stage) => RAID_BASE + RAID_STEP * stage;
+const raidTotal = () => RAIDS.reduce((s, r, i) => s + raidPay(i), 0);
+function startRaid() { startRaidStage(0, null, 0); }
+function startRaidStage(stage, carry, earned) {
   SFX.play('confirm');
-  startCombat({ id: r.set, ...COMBAT_SETS[r.set], tutorial: false, raid: r.reward });
+  const r = RAIDS[stage];
+  startCombat({ id: r.set, ...COMBAT_SETS[r.set], tutorial: false, raid: { stage, carry, earned } });
 }
 function drawRaidPanel(t) {
   G.hubHits = [];
@@ -626,23 +633,26 @@ function drawRaidPanel(t) {
   const x = mx, w = 312 - mx;
   rect(x, my, w, mh, '#0c0a14'); rect(x, my, w, 1, '#4a3018');
   rect(x, my, w, 12, '#18141e');
-  txt('MINI RAID · PRUEBAS', x + 6, my + 9, '#c09050', 9);
+  txt('RAID · COMBATES SEGUIDOS', x + 6, my + 9, '#c09050', 9);
   drawWallet(x + w - 74, my + 3);
-  txt('Combates repetibles que dan Enkephalina para el Gacha.', x + 6, my + 21, '#8a8070', 7);
-  scrollList('raids', x, my + 25, w, mh - 36, RAIDS.length * 27, (top) => RAIDS.forEach((r, i) => {
-    const y = top + 1 + i * 27, h = 24;
-    const hv = hubHit(x + 4, y, w - 8, h, () => startRaid(r));
-    rect(x + 4, y, w - 8, h, hv ? '#2a1420' : '#16121c');
-    rect(x + 4, y, 2, h, hv ? '#ff6a78' : '#c0283a');
-    txt(r.name, x + 10, y + 9, hv ? '#ffffff' : '#e8e4dc', 8);
-    txt(r.place, x + 10, y + 18, '#6a6070', 7);
-    for (let k = 0; k < 4; k++) txt('☠', x + 128 + k * 8, y + 15, k < r.skulls ? '#ff4a5a' : '#2a2430', 9, 'center');
-    rect(x + w - 66, y + 7, 4, 4, '#5ae0c0');
-    txt(`+${r.reward}`, x + w - 59, y + 12, '#c8fff0', 8);
-    txt(hv ? 'LUCHAR ▶' : '', x + w - 10, y + 20, '#ffd060', 7, 'right');
-  }));
+  wrap('Todos los enemigos seguidos, del más débil al más fuerte. La vida y las balas no se recuperan entre combates.', w - 12, 7)
+    .forEach((ln, i) => txt(ln, x + 6, my + 21 + i * 7, '#8a8070', 7));
+  const best = SAVE.get('raid_best', 0);
+  RAIDS.forEach((r, i) => {
+    const y = my + 37 + i * 19, h = 17;
+    rect(x + 4, y, w - 8, h, '#16121c');
+    rect(x + 4, y, 2, h, i < best ? '#4ac08a' : '#c0283a');
+    txt(String(i + 1), x + 13, y + 11, '#ffd060', 9, 'center');
+    txt(r.name, x + 22, y + 8, '#e8e4dc', 8);
+    txt(r.place, x + 22, y + 15, '#6a6070', 7);
+    if (i < best) txt('✓', x + w - 60, y + 11, '#4ac08a', 8, 'center');
+    rect(x + w - 46, y + 6, 4, 4, '#5ae0c0');
+    txt(`+${raidPay(i)}`, x + w - 39, y + 11, '#c8fff0', 8);
+  });
+  const by = my + 37 + RAIDS.length * 19 + 2;
+  hubButton(x + w / 2 - 50, by, 100, 13, `EMPEZAR RAID · +${raidTotal()}`, () => startRaid());
   rect(x, my + mh - 11, w, 11, '#0c0a14');
-  txt(`Victorias: ${SAVE.get('raid_wins', 0)}`, x + 6, my + mh - 3, '#5d5850', 7);
+  txt(`Mejor: ${best}/${RAIDS.length} · Raids completados: ${SAVE.get('raid_wins', 0)}`, x + 6, my + mh - 3, '#5d5850', 7);
 }
 
 // ---------------------------------------------------------------------

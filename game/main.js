@@ -436,15 +436,13 @@ document.addEventListener('keydown', (e) => {
   if (G.mode === 'combat') {
     if (CB.help) { combatKey(e); return; }
     if (e.key === 'Escape') {
-      // Esc closes the character card first; leaving the fight needs a second press
+      // Esc closes the character card first, then opens or closes the pause menu
       if (CB.info) { CB.info = null; SFX.play('select'); return; }
-      if (CB.animating) return;
-      if (CB.phase === 'done' || (CB.quitAt && performance.now() - CB.quitAt < 2000)) { CB.quitAt = 0; endCombat(); return; }
-      CB.quitAt = performance.now();
-      spawnAnim('text', 160, 30, 'Pulsa Esc otra vez para salir del combate', '#ffd060', 2000);
-      SFX.play('select');
+      if (CB.phase === 'done') { endCombat(); return; }
+      if (CB.phase === 'select') { CB.menu = !CB.menu; SFX.play('select'); }
       return;
     }
+    if (CB.menu) return;   // the pause menu takes no other keys
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (tutBlocking()) advanceTut(); else combatExecute(); }
     combatKey(e);
     return;

@@ -266,6 +266,9 @@ function startCombat(cfg) {
   CB.allies = [makeUnit(COMBAT_UNITS.lobelto), makeUnit(COMBAT_UNITS.gonza)];
   const gonza = CB.allies[1];
   if (cfg.ammo != null) gonza.ammo = cfg.ammo;
+  // raid run: health and bullets come from the previous fight
+  const carry = cfg.raid && cfg.raid.carry;
+  if (carry) for (const u of CB.allies) { const c = carry[u.id]; if (c) { u.hp = c.hp; if (u.gun) u.ammo = c.ammo; } }
   // several copies of one enemy get their own ids, names and places
   const n = cfg.enemies.length;
   CB.enemies = cfg.enemies.map((eid, i) => {
@@ -286,6 +289,9 @@ function startCombat(cfg) {
       ...gearOf(u),
     };
   }
+  // fallen in an earlier raid fight: they stay down
+  for (const u of CB.allies) if (!alive(u)) delete G.actors[u.id];
+  CB.menu = false;
   CB.tut = cfg.tutorial ? { i: 0 } : null;
   ui.combatUI.classList.remove('hidden');
   newTurn();
@@ -527,7 +533,15 @@ function endTurn() {
       }
     }
     if (won) { const u = CB.allies.find(alive); if (u) bark(u, 'win'); }
-    if (won && CB.cfg && CB.cfg.raid && !CB.instant) { W$.add(CB.cfg.raid); SAVE.save({ raid_wins: SAVE.get('raid_wins', 0) + 1 }); }
+    if (won && CB.cfg && CB.cfg.raid && !CB.instant) {
+      // each raid fight pays at once, so it is kept even if a later one is lost
+      const R = CB.cfg.raid, pay = raidPay(R.stage);
+      R.paid = pay; R.earned += pay;
+      W$.add(pay);
+      const up = { raid_best: Math.max(SAVE.get('raid_best', 0), R.stage + 1) };
+      if (R.stage === RAIDS.length - 1) up.raid_wins = SAVE.get('raid_wins', 0) + 1;
+      SAVE.save(up);
+    }
     renderCombatUI();
   } else {
     newTurn();
@@ -2000,6 +2014,29 @@ function topBar() {
   const x = W + OX - 16, hv = hitArea(x, 3, 13, 11, () => { CB.help = !CB.help; SFX.play('select'); });
   rect(x, 3, 13, 11, hv || CB.help ? '#3a1820' : '#0a080e'); rect(x, 3, 13, 1, '#8a6030');
   txt('?', x + 6.5, 12, '#ffd060', 9, 'center');
+  // pause menu: leave or restart the fight
+  const mx = x - 16, mv = hitArea(mx, 3, 13, 11, () => { CB.menu = true; SFX.play('select'); });
+  rect(mx, 3, 13, 11, mv || CB.menu ? '#3a1820' : '#0a080e'); rect(mx, 3, 13, 1, '#8a6030');
+  for (let k = 0; k < 3; k++) rect(mx + 3, 6 + k * 2.5, 7, 1, '#ffd060');
+}
+
+// Pause menu. In a raid, leaving keeps what was earned; in the story it
+// leaves the scene (the scene starts again from the beginning).
+function drawCombatMenu() {
+  const close = () => { CB.menu = false; SFX.play('select'); };
+  ctx.globalAlpha = 0.75; rect(-OX, 0, VW, H, '#05040a'); ctx.globalAlpha = 1;
+  CB.hits.push({ x: -OX, y: 0, w: VW, h: H, fn: close });
+  const R = CB.cfg && CB.cfg.raid, story = CB.cfg && CB.cfg.story;
+  const opts = [['Continuar', close]];
+  if (!R) opts.push(['Reiniciar combate', () => { CB.menu = false; startCombat({ ...CB.cfg, tutorial: false, tips: CB.cfg.tutorial || CB.cfg.tips }); }]);
+  opts.push([R ? 'Retirarse del raid' : story ? 'Salir al menú' : 'Salir del combate', () => { CB.menu = false; endCombat(); }]);
+  const w = 130, h = 30 + opts.length * 17, x = 160 - w / 2, y = 60 - h / 2 + 20;
+  rrect(x, y, w, h, '#100c14', 3); rect(x, y, w, 1, '#ffd060');
+  CB.hits.push({ x, y, w, h, fn: () => {} });
+  txt('PAUSA', 160, y + 11, '#ffd060', 10, 'center');
+  const note = R ? `Te quedas con ${R.earned} Enkephalina` : story ? 'La escena empezará desde el principio' : '';
+  if (note) txt(note, 160, y + 20, '#8a8070', 7, 'center');
+  opts.forEach(([label, fn], i) => smallBtn(x + 12, y + 24 + i * 17, w - 24, 13, label, fn));
 }
 
 const HELP = [
@@ -2231,6 +2268,7 @@ function drawCombatHUD(t) {
   drawTutorial(t);
   drawTopFx();
   if (CB.help && CB.phase === 'select') drawHelp(t);
+  if (CB.menu && CB.phase === 'select') drawCombatMenu(); else CB.menu = false;
   cv.style.cursor = CB.hits.some(h => h.hot) ? 'pointer' : 'default';
 }
 
@@ -2367,7 +2405,7 @@ cv.addEventListener('click', (e) => {
   const p = canvasToLogical(e.clientX, e.clientY);
   CB.mouse = p;
   if (CB.help) { CB.help = false; SFX.play('select'); return; }
-  if (tutBlocking()) { advanceTut(); return; }
+  if (!CB.menu && tutBlocking()) { advanceTut(); return; }
   for (let i = CB.hits.length - 1; i >= 0; i--) {
     const r = CB.hits[i];
     if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) { SFX.init(); r.fn(); return; }
@@ -2391,15 +2429,23 @@ function renderCombatUI() {
   const story = CB.cfg && CB.cfg.story;
   const defeatText = (CB.cfg && CB.cfg.defeat) || CB.enemies[0].defeat || 'Los enemigos han caído.';
   const gonza = CB.allies.find(u => u.gun);
+  const R = CB.cfg && CB.cfg.raid;
+  const lastStage = R && R.stage === RAIDS.length - 1;
+  const btn = (act, label) => `<button class="cb-result-btn" data-act="${act}">${label}</button>`;
   const btns = story
-    ? (won ? '<button class="cb-result-btn" data-act="combat-continue">Continuar</button>'
-      : '<button class="cb-result-btn" data-act="combat-retry">Reintentar</button><button class="cb-result-btn" data-act="combat-exit">Salir al menú</button>')
-    : '<button class="cb-result-btn" data-act="combat-exit">Volver al Hub</button><button class="cb-result-btn" data-act="combat-retry">Reintentar</button>';
+    ? (won ? btn('combat-continue', 'Continuar') : btn('combat-retry', 'Reintentar') + btn('combat-exit', 'Salir al menú'))
+    : R
+      ? (won && !lastStage ? btn('raid-next', `Siguiente: ${RAIDS[R.stage + 1].name} ▶`) + btn('combat-exit', 'Retirarse')
+        : btn('combat-exit', 'Volver al Hub') + btn('raid-restart', 'Empezar de nuevo'))
+      : btn('combat-exit', 'Volver al Hub') + btn('combat-retry', 'Reintentar');
+  const raidLine = !R ? ''
+    : won ? `<div class="cb-result-stats" style="color:#5ae0c0">${lastStage ? '¡RAID COMPLETADO! · ' : `Combate ${R.stage + 1}/${RAIDS.length} superado · `}+${R.paid} Enkephalina (total del raid: ${R.earned})</div>`
+    : `<div class="cb-result-stats" style="color:#5ae0c0">Llegaste al combate ${R.stage + 1}/${RAIDS.length} · Ganado en el raid: ${R.earned} Enkephalina</div>`;
   ui.combatUI.innerHTML = `<div class="cb-result" style="border-color:${won ? 'var(--gold)' : '#ff3b4a'}">
     <div class="cb-result-title ${won ? 'win' : 'lose'}">${won ? 'VICTORIA' : 'DERROTA'}</div>
     <div class="cb-result-sub">${won ? defeatText : 'Tu equipo ha sido derrotado...'}</div>
     <div class="cb-result-stats">Turnos: ${CB.turn}${gonza ? ` · Balas: ${gonza.ammo}/${AMMO_MAX}` : ''}</div>
-    ${won && CB.cfg && CB.cfg.raid ? `<div class="cb-result-stats" style="color:#5ae0c0">+${CB.cfg.raid} Enkephalina</div>` : ''}
+    ${raidLine}
     <div class="cb-result-stats">${CB.allies.map(u => `${u.name}: ${u.hp}/${u.maxHp} HP`).join(' · ')}</div>
     ${CB.stats ? `<div class="cb-result-grid">
       <div><b>${CB.stats.dealt}</b>daño hecho</div><div><b>${CB.stats.taken}</b>daño recibido</div>
@@ -2412,6 +2458,11 @@ function renderCombatUI() {
   on('combat-exit', endCombat);
   on('combat-retry', () => startCombat({ ...CB.cfg, tutorial: false, tips: CB.cfg.tutorial || CB.cfg.tips }));
   on('combat-continue', () => { if (typeof storyAfterCombat === 'function') storyAfterCombat(); });
+  on('raid-next', () => {
+    const carry = Object.fromEntries(CB.allies.map(u => [u.id, { hp: Math.max(0, u.hp), ammo: u.ammo }]));
+    startRaidStage(R.stage + 1, carry, R.earned);
+  });
+  on('raid-restart', () => startRaid());
 }
 
 function spawnAnim(type, x, y, text, color, ms, extra) {
