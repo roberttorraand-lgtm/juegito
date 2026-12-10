@@ -90,7 +90,7 @@ const SFX = {
   ac: null, master: null, muted: false, noiseBuf: null, pool: {},
 
   init() {
-    if (this.ac) return;
+    if (this.ac) return this.wake();
     try {
       this.ac = new (window.AudioContext || window.webkitAudioContext)();
       const comp = this.ac.createDynamicsCompressor();
@@ -102,8 +102,31 @@ const SFX = {
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { this.ac = null; }
-    for (const k in SOUND_FILES) this.pool[k] = [0, 1, 2].map(() => { const a = new Audio('audio/' + SOUND_FILES[k]); a.preload = 'auto'; return a; });
+    // Sound files are decoded once into Web Audio buffers. Many <audio> elements
+    // (there were 3 per sound, 150+) hit the phone's media player limit, after
+    // which sounds and music went silent at random.
+    for (const k in SOUND_FILES) this.load(k);
+    // the context is suspended when the app goes to the background
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
     Music.resume();
+  },
+  wake() {
+    if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {});
+    Music.resume();
+  },
+  load(k) {
+    const url = 'audio/' + SOUND_FILES[k];
+    const fallback = () => { const a = new Audio(url); a.preload = 'auto'; this.pool[k] = [a]; };
+    if (!this.ac) return fallback();
+    this.pool[k] = 'loading';
+    const x = new XMLHttpRequest();
+    x.open('GET', url); x.responseType = 'arraybuffer';
+    x.onload = () => {
+      if (x.status && x.status !== 200 || !x.response) return fallback();
+      this.ac.decodeAudioData(x.response, b => { this.pool[k] = b; }, fallback);
+    };
+    x.onerror = fallback;
+    try { x.send(); } catch (e) { fallback(); }
   },
 
   vol() { return this.muted ? 0 : CFG.sfxVol / 100; },
@@ -163,16 +186,30 @@ const SFX = {
 
   // ---- playback ----
   playFile(key, rate = 1, vol = 1) {
-    const list = this.pool[key];
-    if (!list) return false;
-    const a = list.find(x => x.paused || x.ended) || list[0];
+    const b = this.pool[key];
+    if (!b) return false;
+    if (b === 'loading') return false;            // not decoded yet: synth fallback
+    if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {});
+    if (Array.isArray(b)) {                        // fallback: one <audio> element
+      const a = b[0];
+      if (a.error) return false;
+      try {
+        a.currentTime = 0;
+        a.volume = Math.min(1, this.vol() * vol);
+        a.preservesPitch = false;
+        a.playbackRate = rate;
+        a.play().catch(() => {});
+      } catch (e) { return false; }
+      return true;
+    }
     try {
-      a.currentTime = 0;
-      a.volume = Math.min(1, this.vol() * vol);
-      a.preservesPitch = false;
-      a.playbackRate = rate;
-      a.play().catch(() => {});
-    } catch (e) {}
+      const src = this.ac.createBufferSource(), g = this.ac.createGain();
+      src.buffer = b; src.playbackRate.value = rate;
+      g.gain.value = Math.min(1.5, vol);
+      this.master.gain.value = this.vol();
+      src.connect(g).connect(this.master);
+      src.start();
+    } catch (e) { return false; }
     return true;
   },
 
@@ -180,6 +217,7 @@ const SFX = {
     if (!this.vol()) return;
     if (this.playFile(name, opts.rate || 0.96 + Math.random() * 0.08)) return;
     if (!this.ac) return;
+    if (this.ac.state !== 'running') this.ac.resume().catch(() => {});
     const r = RECIPES[name];
     if (!r) return;
     this.master.gain.value = this.vol();
@@ -315,7 +353,7 @@ const Music = {
     const old = this.cur;
     this.key = key;
     this.cur = null;
-    if (old) this.fade(old, 0, 600, () => old.pause());
+    if (old) this.fade(old, 0, 600, () => { old.pause(); old.removeAttribute('src'); old.load(); });
     const file = key && MUSIC_FILES[key];
     if (!file) return;
     const a = new Audio('audio/music/' + file);
