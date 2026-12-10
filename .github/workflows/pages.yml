@@ -29,9 +29,17 @@ jobs:
           V="${GITHUB_SHA::8}"
           sed -i -E "s/(src=\"[a-z]+\.js)\"/\1?v=$V\"/g; s/(href=\"style\.css)\"/\1?v=$V\"/" game/index.html
           grep -E "\.js\?v=|style\.css\?v=" game/index.html
+          sed -i -E "s/(href=\"style\.css)\"/\1?v=$V\"/; s/(src=\"site\.js)\"/\1?v=$V\"/" web/index.html
+      # the game stays at the root (the installed APKs open that address);
+      # the official page is a separate folder at /web/ that loads nothing from the game
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp -r game/. _site/
+          cp -r web _site/web
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: game
+          path: _site
       # GitHub sometimes fails to find the artifact it has just uploaded
       # ("Fetching artifact metadata failed"); wait and try again before giving up
       - id: deployment

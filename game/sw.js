@@ -6,7 +6,10 @@ self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // the official page (/web/) is not part of the game: never touch it
+  if (url.pathname.includes('/web/')) return;
   // audio is streamed with range requests: leave those to the browser
   if (req.headers.has('range') || /\.(ogg|mp3|wav)(\?|$)/.test(req.url)) return;
   e.respondWith(
