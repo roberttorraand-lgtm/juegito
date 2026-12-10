@@ -29,9 +29,8 @@ jobs:
           V="${GITHUB_SHA::8}"
           sed -i -E "s/(src=\"[a-z]+\.js)\"/\1?v=$V\"/g; s/(href=\"style\.css)\"/\1?v=$V\"/" game/index.html
           grep -E "\.js\?v=|style\.css\?v=" game/index.html
-          sed -i -E "s/(href=\"style\.css)\"/\1?v=$V\"/; s/(src=\"site\.js)\"/\1?v=$V\"/" web/index.html
       # the game stays at the root (the installed APKs open that address);
-      # the official page is a separate folder at /web/ that loads nothing from the game
+      # /web/ only redirects to the official page, distorsion-externa.github.io
       - name: Assemble site
         run: |
           mkdir _site
