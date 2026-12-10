@@ -204,10 +204,17 @@ const note = (m) => { issues.push(m); console.log('ISSUE:', m); };
     if (retry) { await retry.click(); await W(1800); const ok = await ev(() => Object.keys(G.actors).length); if (ok < 3) note(`${en}: after quick retry only ${ok} actors on stage`); }
     await ev(() => endCombat()); await W(300);
   }
-  // escape during combat select returns to hub
+  // escape during combat select opens the pause menu; its exit returns to the hub
   await ev(() => startCombatTest('machine')); await W(500);
   await p.keyboard.press('Escape'); await W(300);
-  if (!(await ev(() => G.mode === 'hub'))) note('Escape in combat select did not return to hub');
+  if (!(await ev(() => CB.menu === true && G.mode === 'combat'))) note('Escape in combat select did not open the pause menu');
+  await p.keyboard.press('Enter'); await W(200);
+  if (!(await ev(() => CB.phase === 'select'))) note('Enter with the pause menu open started the turn');
+  await p.keyboard.press('Escape'); await W(200);
+  if (!(await ev(() => CB.menu === false))) note('Escape did not close the pause menu');
+  await ev(() => { CB.menu = true; }); await W(150);
+  await ev(() => { const b = CB.hits.filter(r => r.h === 13).pop(); if (b) b.fn(); }); await W(300);
+  if (!(await ev(() => G.mode === 'hub'))) note('pause menu exit did not return to hub');
 
   // ---------- perf ----------
   await ev(() => { CFG.applyQuality && CFG.applyQuality('ultra'); resizeCanvas(); startCombatTest('operator'); });
