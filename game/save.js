@@ -7,7 +7,8 @@ const SAVE = {
   load() {
     try {
       const raw = localStorage.getItem(this._key);
-      this._data = raw ? JSON.parse(raw) : {};
+      const d = raw ? JSON.parse(raw) : {};
+      this._data = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
     } catch(e) { this._data = {}; }
     return this._data;
   },

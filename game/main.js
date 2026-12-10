@@ -308,11 +308,18 @@ function tick() {
   else ty.shown++;
   setBoxText(ty, ty.shown);
   const ch = ty.full[ty.shown - 1];
-  if (ch && ch !== ' ' && ty.shown % 2) SFX.blip(ty.who || 'narr', ty.mood, ty.shown / ty.full.length);
+  // punctuation is silent; letters blip every other one
+  if (ch && /[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(ch) && ty.shown % 2) SFX.blip(ty.who || 'narr', ty.mood, ty.shown / ty.full.length);
   if (ty.shown >= ty.full.length) return finishTyping();
   const spd = CFG.textSpeed === 'muyrapido' ? 0.3 : CFG.textSpeed === 'rapido' ? 0.6 : 1;
   const pace = MOOD_PACE[ty.mood] || 1;
-  const pause = (/[.,!?]/.test(ch) ? 90 : 28) * spd * pace;
+  // rhythm: dots of "..." drag, a sentence end breathes, a comma is a short beat
+  const next = ty.full[ty.shown] || '';
+  const pause = (ch === '.' && (next === '.' || ty.full[ty.shown - 2] === '.') ? 170
+    : ch === '…' ? 380
+    : /[.!?]/.test(ch) && !/[.!?]/.test(next) ? 210
+    : /[,;:]/.test(ch) ? 110
+    : /[.!?]/.test(ch) ? 60 : 28) * spd * pace;
   ty.timer = setTimeout(tick, pause);
 }
 
@@ -417,7 +424,7 @@ document.addEventListener('keydown', (e) => {
       else if (G.hubView === 'settings') hideSettings();
       else if (G.pull) pullClick();
       else if (G.hubTab === 'mercado') { activateNavBtn('ventana'); }
-      else if (G.hubTab === 'pecadores') { activateNavBtn('ventana'); }
+      else if (G.hubTab === 'pecadores' || G.hubTab === 'taller') { activateNavBtn('ventana'); }
       else if (G.hubTab === 'mapa' && G.chapter) closeChapter();
       else if (G.hubTab === 'mapa') { G.hubTab = 'ventana'; SFX.play('select'); }
     }
@@ -435,7 +442,6 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { if (e.key === 'Control') G.skip = false; });
 // switching window while holding Ctrl never delivers the keyup: stop skipping
-window.addEventListener('blur', () => { G.skip = false; });
 window.addEventListener('blur', () => { G.skip = false; });
 document.getElementById('game').addEventListener('click', (e) => {
   if (G.mode === 'title') { leaveTitle(); return; }

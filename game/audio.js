@@ -84,6 +84,12 @@ const BLIP = {
   gonza: { type: 'square', f: 247, dur: 0.045, vol: 0.045, oct: 0.2 },
   '¿¿??': { type: 'sawtooth', f: 78, dur: 0.08, vol: 0.06, noise: true },
   narr: { type: 'triangle', f: 392, dur: 0.035, vol: 0.035 },
+  // enemies: ready for when they get lines (who: 'operator', ...)
+  corrupted: { type: 'sawtooth', f: 70, dur: 0.075, vol: 0.06, noise: true, wobble: 0.15 },
+  machine: { type: 'square', f: 82, dur: 0.07, vol: 0.04, metal: true },
+  operator: { type: 'square', f: 330, dur: 0.04, vol: 0.035, robot: true },
+  wellcheers: { type: 'sine', f: 520, dur: 0.05, vol: 0.05, fizz: true, wobble: 0.25 },
+  cableskel: { type: 'triangle', f: 210, dur: 0.03, vol: 0.05, click: true, spark: true },
 };
 
 const SFX = {
@@ -241,11 +247,19 @@ const SFX = {
     if (!this.ac) return;
     const b = BLIP[who] || BLIP.narr, t = this.ac.currentTime;
     this.master.gain.value = this.vol();
-    const f = b.f * rate;
+    const f = b.f * rate * (b.wobble ? 1 + (Math.random() - 0.5) * b.wobble : 1);
     try {
-      this.osc(b.type, f, t, b.dur, b.vol, f * 0.92);
+      if (b.metal) this.metal(t, f, b.dur * 1.6, b.vol);
+      else this.osc(b.type, f, t, b.dur, b.vol, f * 0.92);
       if (b.oct) this.osc('square', f * 2, t, b.dur * 0.7, b.vol * b.oct);
       if (b.noise) this.noise(t, b.dur, b.vol * 0.8, 'bandpass', 600, 300, 2);
+      // robot: a second blip a beat later, a fifth up, plus a tick of static
+      if (b.robot) { this.osc('square', f * 1.5, t + b.dur, b.dur * 0.8, b.vol * 0.8); this.noise(t, 0.02, b.vol * 0.6, 'highpass', 4000, 6000, 1); }
+      // soda: rising bubble and fizz
+      if (b.fizz) { this.osc('sine', f * 0.8, t, b.dur, b.vol * 0.6, f * 1.8); this.noise(t, b.dur * 1.4, b.vol * 0.5, 'highpass', 5000, 8000, 1); }
+      // bone click and a spark from the cables
+      if (b.click) this.noise(t, 0.015, b.vol * 1.4, 'bandpass', 2500, 1800, 4);
+      if (b.spark && Math.random() < 0.3) this.noise(t + 0.01, 0.03, b.vol * 0.7, 'highpass', 6000, 9000, 1);
     } catch (e) {}
   },
 
