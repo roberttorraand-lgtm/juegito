@@ -517,9 +517,10 @@ function drawNavBar(t) {
       ctx.fillText(nav.label, bx + btnW / 2, NAV_Y + 13);
       ctx.textAlign = 'left';
     } else {
-      rect(bx, NAV_Y + 4, btnW, 14, sel ? '#3a1820' : '#18141e');
-      rect(bx, NAV_Y + 4, btnW, 1, sel ? '#c0283a' : '#4a3018');
-      if (active) rect(bx, NAV_Y + 17, btnW, 1, '#c0283a');
+      const ks = animVal('navS' + i, sel ? 1 : 0, 0.28), ka = animVal('navA' + i, active ? 1 : 0, 0.22);
+      rect(bx, NAV_Y + 4, btnW, 14, mixHex('#18141e', '#3a1820', ks));
+      rect(bx, NAV_Y + 4, btnW, 1, mixHex('#4a3018', '#c0283a', ks));
+      if (ka > 0.02) { const lw = Math.round(btnW * ka); rect(bx + (btnW - lw) / 2, NAV_Y + 17, lw, 1, '#c0283a'); }
       if (sel) {
         const pulse = 0.7 + 0.3 * Math.sin(t / 200);
         ctx.globalAlpha = pulse;

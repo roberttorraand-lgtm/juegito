@@ -237,17 +237,20 @@ function riskChip(risk, x, y, w = 24) {
 
 // Enkephalina (a glowing PE box) and Ahn (a coin) with their amounts
 function drawWallet(x, y, right) {
+  // the numbers roll toward a new amount; they flash while they change
+  const ve = W$.enk(), va = W$.ahn();
+  const enk = Math.round(animVal('wEnk', ve, 0.12)), ahn = Math.round(animVal('wAhn', va, 0.12));
   if (right != null) {
     ctx.font = '8px VT323, monospace';
-    const w = 19 + ctx.measureText(String(W$.enk())).width + ctx.measureText(`${W$.ahn()} Ahn`).width;
+    const w = 19 + ctx.measureText(String(enk)).width + ctx.measureText(`${ahn} Ahn`).width;
     x = Math.floor(right - w);
   }
   rect(x, y, 4, 4, '#5ae0c0'); rect(x, y, 4, 1, '#c8fff0'); px(x + 4, y + 1, '#2a8a70');
-  txt(String(W$.enk()), x + 7, y + 5, '#c8fff0', 8);
+  txt(String(enk), x + 7, y + 5, enk !== ve ? '#ffffff' : '#c8fff0', 8);
   ctx.font = '8px VT323, monospace';
-  const ex = x + 12 + Math.ceil(ctx.measureText(String(W$.enk())).width);
+  const ex = x + 12 + Math.ceil(ctx.measureText(String(enk)).width);
   disc(ex + 2, y + 2, 2, '#e8c060'); px(ex + 2, y + 2, '#8a6020');
-  txt(`${W$.ahn()} Ahn`, ex + 7, y + 5, '#ffe8b0', 8);
+  txt(`${ahn} Ahn`, ex + 7, y + 5, ahn !== va ? '#ffffff' : '#ffe8b0', 8);
 }
 
 // generic clickable areas for the market and Pecadores screens
@@ -323,8 +326,11 @@ window.addEventListener('pointerup', () => {
 function hubButton(x, y, w, h, label, fn, on = true, col = '#c0283a') {
   const hv = on && hubHit(x, y, w, h, on ? fn : () => SFX.play('error'));
   if (!on) hubHit(x, y, w, h, () => SFX.play('error'));
-  rect(x, y, w, h, !on ? '#1a1620' : hv ? col : '#3a1820');
-  rect(x, y, w, 1, on ? '#ff8a90' : '#2a2630');
+  const k = animVal(`hb${x | 0},${y | 0},${w | 0}`, hv ? 1 : 0, 0.3);
+  rect(x, y, w, h, !on ? '#1a1620' : mixHex('#3a1820', col, k));
+  rect(x, y, w, 1, on ? mixHex('#ff8a90', '#ffe0e0', k) : '#2a2630');
+  // a bright line opens from the centre under the hovered button
+  if (on && k > 0.02) { const lw = Math.round(w * k); rect(x + (w - lw) / 2, y + h - 1, lw, 1, '#ffd0d4'); }
   txt(label, x + w / 2, y + h - 3, on ? '#fff' : '#5a5660', 8, 'center');
   return hv;
 }

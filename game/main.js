@@ -205,6 +205,11 @@ function handle(st) {
 
 // { walk: { id: x, ... }, ms, async } — actors walk to new x positions,
 // turning to face where they go unless keepFace is set.
+// even speed with a short start and stop (no instant full speed)
+function walkEase(k) {
+  const a = 0.14, m = 2 * a * (1 - a);
+  return k < a ? k * k / m : k > 1 - a ? 1 - (1 - k) * (1 - k) / m : (k - a / 2) / (1 - a);
+}
 function walkActors(st) {
   const ms = G.skip ? 60 : (st.ms || 1000);
   const from = {}, to = st.walk;
@@ -223,7 +228,7 @@ function walkActors(st) {
   };
   const step = () => {
     if (runId !== G.runId) return;
-    const k = Math.min(1, (performance.now() - start) / ms);
+    const k = walkEase(Math.min(1, (performance.now() - start) / ms));
     for (const id in from) { const a = G.actors[id]; if (a) a.x = from[id] + (to[id] - from[id]) * k; }
     if (k < 1) requestAnimationFrame(step); else done();
   };
@@ -278,7 +283,9 @@ blEl.addEventListener('click', (e) => { e.stopPropagation(); toggleBacklog(false
 
 function showText(st) {
   ui.box.classList.remove('hidden');
-  ui.name.textContent = st.say || (st.scream ? '¿¿??' : '');
+  const name = st.say || (st.scream ? '¿¿??' : '');
+  if (name && name !== ui.name.textContent) { ui.name.classList.remove('pop'); void ui.name.offsetWidth; ui.name.classList.add('pop'); }
+  ui.name.textContent = name;
   ui.text.className = st.narr ? 'narr' : st.scream ? 'scream' : '';
   ui.next.classList.remove('on');
   const full = st.say ? st.text : (st.narr || st.scream);
@@ -494,7 +501,8 @@ function drawEmoteAt(em, hx, hy, s, f, t) {
   if (!lasting && k > 1.6) return;
   ctx.save();
   ctx.globalAlpha = lasting ? 1 : Math.min(1, (1.6 - k) / 0.3);
-  ctx.translate(hx, hy); ctx.scale(s, s);
+  const sp = k < 0.3 ? easeOutBack(Math.min(1, k / 0.3)) : 1;
+  ctx.translate(hx, hy); ctx.scale(s * sp, s * sp);
   if (em.type === 'vein') {
     // pulsing cross-shaped vein at the temple
     const b = Math.sin(t / 120) > 0.6 ? 1 : 0;
@@ -814,6 +822,38 @@ function camOn() {
   return true;
 }
 
+// Story camera: while a shouted line is on screen the view pushes in a
+// little toward the speaker, then eases back out.
+function storyCam() {
+  const ty = G.typing, a = ty && ty.who && G.actors[ty.who];
+  const push = !!(ty && ty.shout && G.waiting === 'text' && !G.skip && CFG.shakeFx);
+  const z = animVal('scamZ', push ? 1.05 : 1, push ? 0.09 : 0.05);
+  const cx = animVal('scamX', a ? a.x : 160, 0.1);
+  if (z < 1.0008) return false;
+  const x = Math.min(W + OX - (W + OX - 160) / z, Math.max(-OX + (160 + OX) / z, cx));
+  const y = Math.min(H - (H - 100) / z, Math.max(100 / z, 108));
+  ctx.save();
+  ctx.translate(160, 100); ctx.scale(z, z); ctx.translate(-x, -y);
+  return true;
+}
+// Dust floating in the air of the indoor rooms: it only shows where there
+// is light, since the darkness is drawn over it.
+const DUSTY = { reception: 1, hallway: 1, breakroom: 1, corridor: 1, cell: 1, room: 1 };
+function drawDust(t) {
+  if (CFG.particles < 2 || !DUSTY[G.s.bg]) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 34; i++) {
+    const sp = 0.003 + hash(i + 11) * 0.006;
+    const x = -OX + ((hash(i) * VW + t * sp) % VW);
+    const y = 14 + hash(i + 3) * 150 + Math.sin(t / 1400 + i * 2.1) * 5 - ((t * sp * 0.4) % 12);
+    const tw = Math.sin(t / 900 + i * 1.7);
+    ctx.globalAlpha = 0.07 + 0.09 * tw * tw;
+    rect(x, y, 1, 1, '#e8e0d0');
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 // ---------- Render ----------
 const hintEl = $('hint');
 // Frame pacing: the loop runs at the display's own rate (60, 90, 120,
@@ -844,6 +884,7 @@ function render(t) {
     drawHub(t);
   } else {
     const cam = G.mode === 'combat' && camOn();
+    const scam = !cam && G.mode === 'play' && storyCam();
     drawWide(() => (BG[G.s.bg] || BG.black)(G.s, t), G.s.bg);
     if (G.mode === 'combat' && CB.cine) cineBackdrop(t);
     // combat: back to front by depth; story: monsters behind, then Gonza, Lobelto in front
@@ -900,11 +941,13 @@ function render(t) {
       ctx.globalAlpha = 1;
     }
     if (cam) ctx.restore();
+    if (G.mode !== 'combat') drawDust(t);
     drawDarkness(G.s, t);
     drawEmotes(t);
     drawAlerts(t);
     const r = G.s.rift;
     if (r) { r.w += (r.target - r.w) * (1 - Math.pow(0.96, FRAME_DT)); rift(r.x, r.y, r.w, r.h + r.w * 0.6, t); }
+    if (scam) ctx.restore();
     postFX(G.s, t);
     if (G.s.carmen) drawCarmen(t);
     if (G.s.doc) (G.s.doc.panel ? drawMachinePanel : drawDoc)(G.s.doc, t);

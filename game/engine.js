@@ -51,6 +51,42 @@ function poly(pts, c) {
   }
 }
 
+// A value that eases toward its target over a few frames (hover glows,
+// counters, health bars...). Keyed, so callers need no state of their own.
+const _AV = new Map();
+function animVal(key, target, rate = 0.22) {
+  let v = _AV.get(key);
+  if (v == null || !isFinite(v)) v = target;
+  const dt = typeof FRAME_DT === 'number' ? FRAME_DT : 1;
+  v += (target - v) * (1 - Math.pow(1 - rate, dt));
+  if (Math.abs(target - v) < 0.001) v = target;
+  _AV.set(key, v);
+  return v;
+}
+// Snaps a sub-pixel offset to the screen's own pixels: motion stays smooth
+// while every game pixel stays a crisp block.
+function mixHex(a, b, k) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (s) => Math.round(((pa >> s) & 255) + (((pb >> s) & 255) - ((pa >> s) & 255)) * k);
+  return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+}
+// A 2-pixel bar that slides to its value; what was lost stays as a pale
+// chunk for a moment and then drains away (Library of Ruina style).
+function lagBar(key, x, y, w, frac, col, bg, h = 2) {
+  frac = Math.max(0, Math.min(1, frac));
+  rect(x, y, w, h, bg);
+  const shown = animVal(key, frac, 0.3);
+  let lag = _AV.get(key + '~');
+  const dt = typeof FRAME_DT === 'number' ? FRAME_DT : 1;
+  if (lag == null || frac >= lag) lag = Math.max(frac, shown);
+  else lag += (frac - lag) * (1 - Math.pow(0.955, dt));
+  _AV.set(key + '~', lag);
+  const a = Math.round(w * shown), b = Math.round(w * lag);
+  if (b > a) rect(x + a, y, b - a, h, '#fff0e0');
+  rect(x, y, a, h, col);
+}
+const subPx = (v) => Math.round(v * SCALE) / SCALE;
+
 function hash(n) { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); }
 
 function star(cx, cy, c) {
@@ -193,10 +229,18 @@ function figure(x, y, o, t) {
   const sc = (o.scale || 1) * (kid ? 0.86 : 1);
   if (sc !== 1) { ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(-x, -y); }
   const f = o.face || 1;
-  let bob = Math.round(Math.sin(t / 420 + x) * 0.6);
-  if (o.talk) bob -= Math.round(Math.abs(Math.sin(t / 90)));
-  if (o.shake) x += Math.round(Math.sin(t / 25) * 1.2);
+  // breathing, steps and talking move the whole body by fractions of a game
+  // pixel: drawn by shifting the canvas, so the motion is fluid while the
+  // pixels stay sharp
+  const run = o.walking === 'run';
+  let bob = Math.sin(t / 640 + X0 * 0.37) * 0.6;
+  if (o.walking) bob -= Math.abs(Math.sin(t / (run ? 60 : 110))) * (run ? 1.6 : 1.1);
+  if (o.talk) bob -= Math.abs(Math.sin(t / 90));
+  if (o.shake) x += Math.sin(t / 25) * 1.2;
   y += bob;
+  const fx0 = subPx(x - Math.floor(x)), fy0 = subPx(y - Math.floor(y));
+  x = Math.floor(x); y = Math.floor(y);
+  ctx.save(); ctx.translate(fx0, fy0);
   const nod = o.nod ? Math.round(Math.abs(Math.sin(t / 70)) * 2) : 0;
   // a blended pose (combat) wins over a named one; both are facing-relative
   const P = o.poseData || FIG_POSES[o.pose];
@@ -336,6 +380,7 @@ function figure(x, y, o, t) {
       px(armR[0], armR[1] + 2, '#7a1018');
     }
   }
+  ctx.restore();
   if (sc !== 1) ctx.restore();
 }
 

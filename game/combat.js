@@ -1555,10 +1555,12 @@ function gear(cx, cy, r, t, hov) {
 
 function smallBtn(x, y, w, h, label, fn) {
   const hv = hitArea(x, y, w, h, fn);
-  rect(x, y, w, h, hv ? '#5a1a24' : '#2a1018');
-  rect(x, y, w, 1, '#c0283a');
+  const k = animVal(`sb${x | 0},${y | 0},${w | 0}`, hv ? 1 : 0, 0.3);
+  rect(x, y, w, h, mixHex('#2a1018', '#5a1a24', k));
+  rect(x, y, w, 1, mixHex('#c0283a', '#ff6a78', k));
   rect(x, y + h - 1, w, 1, '#1a0810');
-  txt(label, x + w / 2, y + h - 3, hv ? '#fff' : '#e8d0c0', 8, 'center');
+  if (k > 0.02) { const lw = Math.round(w * k); rect(x + (w - lw) / 2, y + h - 1, lw, 1, '#ff8a90'); }
+  txt(label, x + w / 2, y + h - 3, k > 0.5 ? '#fff' : '#e8d0c0', 8, 'center');
 }
 
 // Speed-die tokens sit in a row above each unit's head.
@@ -1799,11 +1801,9 @@ function allyPlate(u, t) {
   const x = Math.round(a.x), y = u.by;
   rect(x - 16, y + 3, 32, 7, '#0a080e');
   const hp = u.hp / u.maxHp;
-  rect(x - 15, y + 4, 30, 2, '#2a1418');
-  rect(x - 15, y + 4, Math.round(30 * hp), 2, hp < 0.3 ? '#e03040' : '#3fbf6a');
-  rect(x - 15, y + 7, 30, 2, '#2a2410');
-  rect(x - 15, y + 7, Math.round(30 * u.st / u.maxSt), 2, '#e8c040');
-  txt(String(u.hp), x - 18, y + 10, '#ff8a3a', 10, 'right');
+  lagBar('hp' + u.id, x - 15, y + 4, 30, hp, hp < 0.3 ? '#e03040' : '#3fbf6a', '#2a1418');
+  lagBar('st' + u.id, x - 15, y + 7, 30, u.st / u.maxSt, '#e8c040', '#2a2410');
+  txt(String(Math.round(animVal('hpn' + u.id, u.hp, 0.2))), x - 18, y + 10, '#ff8a3a', 10, 'right');
   if (u.gun) ammoBadge(x + 18, y + 13, u.ammo);
   if (u.staggered) txt(`ATURD. ${u.staggerTurns - 1}T`, x + 18, y + 10, Math.floor(t / 400) % 2 ? '#ff4a5a' : '#8a2030', 8);
   else txt(`${u.st}/${u.maxSt}`, x + 18, y + 10, '#e8c040', 8);
@@ -1818,11 +1818,9 @@ function enemyMiniPlate(u, t) {
   rect(x - 17, y + 2, 34, 9, '#0a080e');
   rect(x - 17, y + 2, 34, 1, '#5a1a24');
   const hp = u.hp / u.maxHp;
-  rect(x - 16, y + 4, 32, 2, '#2a1418');
-  rect(x - 16, y + 4, Math.round(32 * hp), 2, '#e03040');
-  rect(x - 16, y + 7, 32, 2, '#2a2410');
-  rect(x - 16, y + 7, Math.round(32 * u.st / u.maxSt), 2, '#e8c040');
-  txt(String(u.hp), x + 19, y + 9, '#ff8a3a', 9);
+  lagBar('hp' + u.id, x - 16, y + 4, 32, hp, '#e03040', '#2a1418');
+  lagBar('st' + u.id, x - 16, y + 7, 32, u.st / u.maxSt, '#e8c040', '#2a2410');
+  txt(String(Math.round(animVal('hpn' + u.id, u.hp, 0.2))), x + 19, y + 9, '#ff8a3a', 9);
   txt(u.staggered ? `ATURD.` : `${u.st}`, x - 19, y + 9, u.staggered ? '#ff4a5a' : '#e8c040', 8, 'right');
   shieldBar(x - 16, y - 2, u.shield);
 }
@@ -1836,12 +1834,10 @@ function enemyPlate(u, t) {
   txt(u.tag, x0 + 13, y0 + 7, '#ffe0e0', 7, 'center');
   txtFit(u.name, x0 + 27, y0 + 7, '#d8d0c0', 7, w - 29);
   const hp = u.hp / u.maxHp;
-  rect(x0 + 2, y0 + 9, bw, 2, '#2a1418');
-  rect(x0 + 2, y0 + 9, Math.round(bw * hp), 2, '#e03040');
-  rect(x0 + 2, y0 + 12, bw, 2, '#2a2410');
-  rect(x0 + 2, y0 + 12, Math.round(bw * u.st / u.maxSt), 2, '#e8c040');
+  lagBar('hp' + u.id, x0 + 2, y0 + 9, bw, hp, '#e03040', '#2a1418');
+  lagBar('st' + u.id, x0 + 2, y0 + 12, bw, u.st / u.maxSt, '#e8c040', '#2a2410');
   txt(u.staggered ? `${u.staggerTurns - 1}T` : `${u.st}/${u.maxSt}`, x0 + bw + 5, y0 + 15, u.staggered ? '#ff4a5a' : '#e8c040', 8);
-  txt(String(u.hp), x0 + w - 2, y0 + 14, '#ff8a3a', 10, 'right');
+  txt(String(Math.round(animVal('hpn' + u.id, u.hp, 0.2))), x0 + w - 2, y0 + 14, '#ff8a3a', 10, 'right');
   if (u.staggered && Math.floor(t / 400) % 2) txt('ATURDIDO', x0 + w / 2, y0 - 3, '#ff4a5a', 9, 'center');
   else if (u.rebooting && Math.floor(t / 400) % 2) txt('REINICIANDO · DAÑO x1.5', x0 + w / 2, y0 - 3, '#9ac0ff', 8, 'center');
   shieldBar(x0 + 2, y0 - 5, u.shield);
@@ -1894,7 +1890,7 @@ function selectPanel(t) {
       rrect(cx - 15, pcy - 13, 15, 7, spent ? '#2a2a34' : '#2a4a7a', 2);
       txt('DEF', cx - 7.5, pcy - 7.5, spent ? '#5a5a6a' : '#c8dcff', 7, 'center');
     }
-    txt(String(u.hp), cx - 9, 179, '#ff8a3a', 9, 'center');
+    txt(String(Math.round(animVal('hpn' + u.id, u.hp, 0.2))), cx - 9, 179, '#ff8a3a', 9, 'center');
     if (u.gun) ammoBadge(cx + 6, 131, u.ammo);
     if (u.ego && ok) {
       const on = dice.some(x => x.card && x.card.page === u.ego), w = u.ego.ego;
