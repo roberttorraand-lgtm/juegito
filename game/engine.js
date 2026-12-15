@@ -234,7 +234,8 @@ function figure(x, y, o, t) {
   // pixels stay sharp
   const run = o.walking === 'run';
   let bob = Math.sin(t / 640 + X0 * 0.37) * 0.6;
-  if (o.walking) bob -= Math.abs(Math.sin(t / (run ? 60 : 110))) * (run ? 1.6 : 1.1);
+  // walk cycle phase: one leg swing per half turn
+  const ph = t / (run ? 60 : 110), ws = Math.sin(ph), wc = Math.cos(ph);
   if (o.talk) bob -= Math.abs(Math.sin(t / 90));
   if (o.shake) x += Math.sin(t / 25) * 1.2;
   y += bob;
@@ -246,7 +247,18 @@ function figure(x, y, o, t) {
   const P = o.poseData || FIG_POSES[o.pose];
   // smooth (spring-driven E.G.O fighters) keeps sub-pixel lean/crouch so the body glides
   const rnd = o.smooth ? (v) => v : Math.round;
-  const lean = P ? rnd(P.lean || 0) : 0, cr = P ? rnd(P.crouch || 0) : 0;
+  let lean = P ? rnd(P.lean || 0) : 0, cr = P ? rnd(P.crouch || 0) : 0;
+  if (o.walking) {
+    // lean into the walk; the body is highest as the legs pass each other
+    if (!P) lean = run ? 2 : 1;
+    cr -= Math.round((1 - Math.abs(ws)) * (run ? 1.6 : 1));
+  }
+  // coming to a stop: the body sinks a touch on the knees and comes back up
+  const src = o._src;
+  if (src && src._settleAt) {
+    const k = (performance.now() - src._settleAt) / 260;
+    if (k < 1) cr += Math.round(Math.sin(k * Math.PI) * (src._settleRun ? 2.4 : 1.4));
+  }
   const hx = x + lean * f, hy = y - 27 + nod + cr;
   const sx = x + rnd(lean * 0.8) * f;              // shoulder
   const sh = y - 20 + cr, hip = y - 10 + rnd(cr * 0.7);
@@ -264,8 +276,23 @@ function figure(x, y, o, t) {
     legs = P.legs.map(([dx, dy]) => [fx(dx), y + dy]);
   }
   if (o.walking) {
-    const sw = Math.round(Math.sin(t / (o.walking === 'run' ? 60 : 110)) * (o.walking === 'run' ? 5 : 4));
-    legs = [[x - sw, y], [x + sw, y]];
+    // each foot lifts while it swings forward and stays planted while it pushes back
+    const st = run ? 6 : 4.5, lift = run ? 3 : 2;
+    legs = [[x + f * st * ws, y - Math.round(Math.max(0, wc) * lift)], [x - f * st * ws, y - Math.round(Math.max(0, -wc) * lift)]];
+    if (!P && !o.lifted) {
+      // arms swing against the legs; running pumps them bent at the elbow
+      const sw = run ? 5 : 3.5, ay = run ? sh + 7 : y - 11;
+      const hA = [sx - f * sw * ws, ay - (run ? Math.round(Math.max(0, -ws) * 3) : 0)];
+      const hB = [sx + f * sw * ws, ay - (run ? Math.round(Math.max(0, ws) * 3) : 0)];
+      if (o.armless) armL = (o.phone || o.item || o.glow) ? [sx + f * 6, sh + 6] : hA;
+      else if (!(o.phone || o.item || o.glow || o.ego)) { armL = hA; armR = hB; }
+    }
+  }
+  // talking with empty hands: the leading hand gestures along with the words
+  const gest = o.talk && !P && !o.walking && !o.lifted && !o.sitting && !(o.phone || o.item || o.glow || o.ego);
+  if (gest) {
+    const g = [sx + f * 7, sh + 4 + Math.round(Math.sin(t / 150) * 1.5)];
+    if (o.armless || f < 0) armL = g; else armR = g;
   }
   // the hand that holds things: the leading arm in a pose, else the free one
   const hand = P ? (o.armless ? armL : f > 0 ? armR : armL) : o.armless ? armL : f > 0 ? armR : armL;
@@ -279,7 +306,7 @@ function figure(x, y, o, t) {
     const th = 2 + extra * 2;
     disc(hx, hy, 5 + extra, col);
     line(hx, hy + 4, x, hip, col, th);
-    if (P || o.walking) {
+    if (P || o.walking || gest) {
       // in motion the limbs bend: elbows drop, knees push forward
       limb(sx, sh, armL[0], armL[1], 10.8, 'down', f, col, th);
       if (o.armless) line(sx, sh, armR[0], armR[1], col, th);
@@ -314,7 +341,8 @@ function figure(x, y, o, t) {
   }
   if (o.bag) {
     // improvised bag of rope and suit cloth: strap across the chest, pouch on the back hip
-    const bx = x - f * 6, by = hip + 1;
+    // it swings a little behind the walk
+    const bx = x - f * 6 + (o.walking ? Math.round(Math.sin(ph - 0.7) * (run ? 2 : 1)) : 0), by = hip + 1;
     line(sx + f * 2, sh, bx, by - 3, '#7a6a4a', 1);
     rect(bx - 3, by - 4, 6, 6, '#3a3440'); rect(bx - 3, by - 4, 6, 1, '#5a5260');
     rect(bx - 2, by - 6, 3, 2, '#e8e0d0');                         // a report sticking out

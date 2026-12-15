@@ -223,7 +223,7 @@ function walkActors(st) {
   const start = performance.now(), runId = G.runId;
   const done = () => {
     if (runId !== G.runId) return;
-    for (const k in from) { const a = G.actors[k]; if (a) { a.x = to[k]; a.walking = false; } }
+    for (const k in from) { const a = G.actors[k]; if (a) { a.x = to[k]; a.walking = false; a._settleAt = performance.now(); a._settleRun = !!st.run; } }
     if (!st.async) { G.waiting = null; run(); }
   };
   const step = () => {
@@ -854,6 +854,34 @@ function drawDust(t) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+const LAST_FACE = {}, TURN_AT = {};
+// A ribbon left by the tip of the baton (or the fist) on fast swings: the
+// last few tip positions, tapered and fading, in the colour of the move.
+function swingTrail(a, V, now) {
+  const tip = a._batTip || a._hand;
+  const H_ = a._trail || (a._trail = []);
+  if (!a.atk || !tip || CB.instant) { H_.length = 0; return; }
+  H_.push({ x: a.x + (V.ox || 0) + tip.x, y: a.y + (V.oy || 0) + tip.y, t: now });
+  while (H_.length && now - H_[0].t > 110) H_.shift();
+  if (H_.length < 3) return;
+  const col = a.ghostCol || '#ffffff', wide = a._batTip ? 3.2 : 2.2;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 1; i < H_.length; i++) {
+    const p0 = H_[i - 1], p1 = H_[i];
+    const d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    if (d < 1.5) continue;                       // only fast motion leaves a trail
+    const q0 = (i - 1) / (H_.length - 1), q1 = i / (H_.length - 1);
+    const nx = -(p1.y - p0.y) / d, ny = (p1.x - p0.x) / d;
+    const w0 = wide * q0, w1 = wide * q1;
+    ctx.globalAlpha = 0.55 * q1;
+    poly([[p0.x + nx * w0, p0.y + ny * w0], [p1.x + nx * w1, p1.y + ny * w1], [p1.x - nx * w1, p1.y - ny * w1], [p0.x - nx * w0, p0.y - ny * w0]], col);
+    ctx.globalAlpha = 0.8 * q1;
+    line(p0.x, p0.y, p1.x, p1.y, '#ffffff', 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 // ---------- Render ----------
 const hintEl = $('hint');
 // Frame pacing: the loop runs at the display's own rate (60, 90, 120,
@@ -904,7 +932,15 @@ function render(t) {
       // V is what gets drawn, the raw ox/oy/tilt/face are only its targets
       const S = G.mode === 'combat' && CB.active ? smoothActor(a, now) : (a._sm = null);
       const V = S || a;
-      const fsK = S ? Math.max(0.35, Math.abs(S.fs)) : 1;
+      let fsK = S ? Math.max(0.35, Math.abs(S.fs)) : 1;
+      if (!S && !enemyDraw) {
+        // outside combat a change of facing plays a quick turn instead of a flip
+        const lf = LAST_FACE[id];
+        if (lf != null && lf !== (a.face || 1)) TURN_AT[id] = now;
+        LAST_FACE[id] = a.face || 1;
+        const k = TURN_AT[id] ? (now - TURN_AT[id]) / 190 : 1;
+        if (k < 1) fsK = 0.3 + 0.7 * easeOutBack(k);
+      }
       const flash = (a.flashUntil || 0) > now;
       const look = S ? { face: S.fs < 0 ? -1 : 1, ego: a.ego ? { ...a.ego, rot: S.rot } : null, smooth: true } : null;
       const base = () => (enemyDraw ? enemyDraw(a.x, a.y, a, t) : figure(a.x, a.y, { ...a, ...look, talk, flash, tint: a._tint, poseData: a._pNow, _src: a }, t));
@@ -930,6 +966,7 @@ function render(t) {
       a._tint = null;
       ctx.globalAlpha = fade;
       posed();
+      if (G.mode === 'combat' && !enemyDraw && !(CB.cine && CB.cine.ids)) swingTrail(a, V, now);
       if (flash && enemyDraw) {
         // brighten the enemy for a frame or two when it is hit
         // the enemy drawers set globalAlpha themselves, so scale every alpha
