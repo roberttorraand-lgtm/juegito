@@ -54,6 +54,7 @@ const note = (m) => { issues.push(m); console.log('ISSUE:', m); };
       const el = (await p.$$(`#settings [data-panel="${tab}"] [data-cfg], #settings [data-panel="${tab}"] [data-cfg-chip], #settings [data-panel="${tab}"] [data-speed], #settings [data-panel="${tab}"] [data-toggle], #settings [data-panel="${tab}"] [data-quality], #settings [data-panel="${tab}"] button`))[i];
       if (!el) continue;
       if (!(await el.isVisible())) continue;
+      if (await el.evaluate(e => e.dataset.act === 'import')) continue; // import reloads the page on purpose
       await el.click().catch(e => note('click fail ' + tab + ' #' + i + ' ' + e.message.split('\n')[0]));
       await W(80);
     }

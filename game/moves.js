@@ -633,7 +633,8 @@ async function playFrame(U, a, fr, base, c) {
   const mv = Math.round(ms * (hit ? 0.9 : 0.75));
   if (fr.sfx) SFX.play(fr.sfx);
   await tween(a, to, mv, hit ? easeIn : easeInOut);
-  if (fr.fx) { c.c = chest(c.T); c.h = handOf(c.U, c.dir); c.f = feet(c.T); fr.fx(c); }
+  // the fight can be left mid-move (the actors are gone): stop quietly
+  if (fr.fx && actorOf(c.U) && actorOf(c.T)) { c.c = chest(c.T); c.h = handOf(c.U, c.dir); c.f = feet(c.T); fr.fx(c); }
   if (fr.ghost) setTimeout(() => { if (a.ghosts) a.ghosts = null; }, 110);
   await wait(ms - mv);
   if (fr.hit) await wait(Math.min(110, fr.stop ?? (40 + c.power * 20)));   // hit-stop
