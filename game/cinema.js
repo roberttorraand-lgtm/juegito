@@ -656,21 +656,52 @@ function awakenRays(C, now) {
   const V = a._sm || a, cx = a.x + (V.ox || 0), cy = a.y - 18, a0 = ctx.globalAlpha;
   ctx.save();
   ctx.beginPath(); ctx.rect(-OX - 400, -400, VW + 800, a.y + 400); ctx.clip();
-  const rot = now / 5200, n = 24, R = 460;
-  for (let i = 0; i < n; i++) {
-    const t0 = rot + (i / n) * TAU, wd = (0.35 + hash(i * 5) * 0.65) * (TAU / n) * 0.6;
-    ctx.globalAlpha = a0 * A.rays * (0.06 + hash(i * 11) * 0.1);
-    ctx.fillStyle = i % 3 ? C.col : '#ffffff';
-    ctx.beginPath(); ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(t0) * R, cy + Math.sin(t0) * R);
-    ctx.lineTo(cx + Math.cos(t0 + wd) * R, cy + Math.sin(t0 + wd) * R);
-    ctx.closePath(); ctx.fill();
-  }
-  // thin bright streaks flying out along the rays
-  for (let i = 0; i < 16; i++) {
-    const t0 = hash(i * 3) * TAU + rot, r0 = 16 + ((now / 3 + hash(i) * 300) % 300);
-    ctx.globalAlpha = a0 * A.rays * 0.4 * (1 - r0 / 320);
-    line(cx + Math.cos(t0) * r0, cy + Math.sin(t0) * r0, cx + Math.cos(t0) * (r0 + 20), cy + Math.sin(t0) * (r0 + 20), '#ffffff', 1);
+  const rot = now / 5200, R = 460;
+  if (C.mote === 'pixel') {
+    // a tunnel of screens: frames inside frames rushing out from the wielder
+    for (let i = 0; i < 9; i++) {
+      const q = ((now / 1400 + i / 9) % 1), w = 12 + q * q * 420, h = w * 0.62;
+      ctx.globalAlpha = a0 * A.rays * (1 - q) * 0.5;
+      const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2), col = i % 3 ? C.col : '#ffffff';
+      rect(x0, y0, Math.round(w), 1, col); rect(x0, y0 + Math.round(h), Math.round(w), 1, col);
+      rect(x0, y0, 1, Math.round(h), col); rect(x0 + Math.round(w), y0, 1, Math.round(h) + 1, col);
+    }
+    // a slow scan line across the tunnel
+    ctx.globalAlpha = a0 * A.rays * 0.12;
+    rect(-OX, ((now / 9) % 150), VW, 6, C.col);
+  } else if (C.mote === 'spark') {
+    // forked spokes: lightning radiating from the wielder, redrawn as it crackles
+    const seed = Math.floor(now / 90);
+    for (let i = 0; i < 14; i++) {
+      const t0 = rot * 2 + (i / 14) * TAU + (hash(i * 7 + seed) - 0.5) * 0.08;
+      let x = cx + Math.cos(t0) * 14, y = cy + Math.sin(t0) * 14;
+      ctx.globalAlpha = a0 * A.rays * (0.18 + hash(i * 11 + seed) * 0.3);
+      for (let j = 0; j < 9; j++) {
+        const r = 14 + (j + 1) * 30, jt = (hash(i * 31 + j + seed) - 0.5) * 0.22;
+        const x2 = cx + Math.cos(t0 + jt) * r, y2 = cy + Math.sin(t0 + jt) * r;
+        line(x, y, x2, y2, j % 3 ? C.col : '#ffffff', 1); x = x2; y = y2;
+      }
+    }
+  } else {
+    // light shafts rippling like sunlight seen from under water
+    const n = 20;
+    for (let i = 0; i < n; i++) {
+      const t0 = rot + (i / n) * TAU + Math.sin(now / 700 + i * 1.7) * 0.05;
+      const wd = (0.35 + hash(i * 5) * 0.65) * (TAU / n) * (0.45 + Math.sin(now / 500 + i) * 0.15);
+      ctx.globalAlpha = a0 * A.rays * (0.06 + hash(i * 11) * 0.1);
+      ctx.fillStyle = i % 3 ? C.col : '#ffffff';
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(t0) * R, cy + Math.sin(t0) * R);
+      ctx.lineTo(cx + Math.cos(t0 + wd) * R, cy + Math.sin(t0 + wd) * R);
+      ctx.closePath(); ctx.fill();
+    }
+    // rings of bubbles swelling outward
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.6;
+    for (let i = 0; i < 18; i++) {
+      const q = (now / 2200 + hash(i * 3)) % 1, an = hash(i * 9) * TAU + rot, r = 10 + q * 200;
+      ctx.globalAlpha = a0 * A.rays * 0.5 * (1 - q);
+      ctx.beginPath(); ctx.arc(cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.8, 1 + q * 2.5, 0, TAU); ctx.stroke();
+    }
   }
   ctx.restore();
   light(cx, cy, 80, 70, C.col, 0.2 * A.rays * a0, 5);
