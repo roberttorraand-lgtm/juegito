@@ -635,9 +635,9 @@ function tween(obj, to, ms, ease = easeOut) {
 }
 // combat speed (Ajustes > Juego): every animation and pause is scaled by it
 // E.G.O cinematics always play at normal speed, whatever the combat speed
-const cspd = () => (G.mode === 'combat' && !CB.cine ? CFG.combatSpeed || 1 : 1);
+const cspd = () => (G.mode === 'combat' ? (CB.cine ? (CB.cine.skip ? 6 : 1) : CFG.combatSpeed || 1) : 1);
 // slow motion after a K.O. stretches pauses for a moment
-const slowMo = () => (CB.slowUntil && performance.now() < CB.slowUntil ? 2.2 : 1);
+const slowMo = () => (CB.slowUntil && performance.now() < CB.slowUntil && !(CB.cine && CB.cine.skip) ? 2.2 : 1);
 const wait = (ms) => (CB.instant ? Promise.resolve() : delay(ms * slowMo() / cspd()));
 const actorOf = (u) => G.actors[u.id];
 // Field gear found in the branch, given at the end of episode 2. Each piece

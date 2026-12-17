@@ -219,6 +219,7 @@ function showSettings(tab = 'audio', quiet = false) {
         ${chips('textSize', 'Tamaño del texto', [['normal', 'Normal'], ['grande', 'Grande']], 'Letra más grande en los diálogos')}
         ${chips('difficulty', 'Dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], 'Fácil: enemigos con menos vida y menos daño recibido. Se aplica al empezar un combate.')}
         ${chips('combatSpeed', 'Velocidad de combate', [[1, 'x1'], [1.5, 'x1.5'], [2, 'x2']], 'Acelera las animaciones del combate')}
+        ${chips('egoAnim', 'Animaciones E.G.O', [['completa', 'Completa'], ['corta', 'Corta'], ['no', 'Sin animación']], 'Completa: el despertar entero. Corta: solo el golpe. Durante la animación también puedes tocar la pantalla o pulsar una tecla para acelerarla.')}
         ${toggle('clashOdds', 'Probabilidad de choque', 'Muestra en cada flecha la probabilidad de ganar el choque')}
         ${toggle('shakeFx', 'Temblor de pantalla', 'Sacudidas de la cámara en golpes y escenas')}
       </div>

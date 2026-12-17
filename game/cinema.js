@@ -129,6 +129,9 @@ function drawCineOverlay(t) {
     txt('E.G.O', -OX + 10, H - 18, C.col, 8);
     txt(C.w.name.toUpperCase(), -OX + 40, H - 17, '#ffffff', 10);
     riskChip(C.w.risk, W + OX - 40, H - 25, 30);
+    // how to fast-forward it
+    ctx.globalAlpha = ((k - 0.6) / 0.4) * (C.skip ? 0.9 : 0.55);
+    txt(C.skip ? '▶▶ ACELERANDO' : (IS_TOUCH ? 'Toca para acelerar ▶▶' : 'Pulsa una tecla para acelerar ▶▶'), W + OX - 8, 15, C.skip ? C.col : '#a8b0b8', 8, 'right');
     ctx.globalAlpha = 1;
   }
   drawAwakenSub(C, k, now, H - bar - 22 * k + 12);
@@ -1141,6 +1144,54 @@ FX_DRAW.foamCloud = (f, k) => {
   ctx.globalAlpha = 1;
 };
 FX_SCREEN.add('tvCut'); FX_SCREEN.add('tvOff'); FX_SCREEN.add('powerFlicker'); FX_SCREEN.add('blackout');
+// a big soda bubble stuck on the enemy, until it pops (world)
+FX_DRAW.bigBubble = (f, k) => {
+  const now = performance.now(), p = f.get();
+  const popAt = f.pops.at ? f.pops.at + f.i * 110 : 0;
+  if (popAt && now > popAt + 220) { f.start = -1e9; return; }
+  if (popAt && now > popAt) {
+    const q = (now - popAt) / 220;
+    ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    for (let j = 0; j < 8; j++) { const an = (j / 8) * TAU, r0 = 5 + q * 6; line(p.x + Math.cos(an) * r0, p.y + Math.sin(an) * r0, p.x + Math.cos(an) * (r0 + 3), p.y + Math.sin(an) * (r0 + 3), '#c8f8ff', 1); }
+    ctx.globalAlpha = 1;
+    return;
+  }
+  const age = Math.min(1, (now - f.start) / 160), r = (3 + age * 3) + Math.sin(now / 90 + f.i) * 0.5;
+  ctx.globalAlpha = 0.25; disc(p.x, p.y, r, '#4ad8ff');
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = '#c8f8ff'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
+  px(p.x - r * 0.4, p.y - r * 0.45, '#ffffff'); px(p.x - r * 0.4 + 1, p.y - r * 0.45, '#ffffff');
+  ctx.globalAlpha = 1;
+};
+// a targeting reticle closing in, then locked (world)
+FX_DRAW.lockOn = (f, k) => {
+  const p = f.get(), q = easeOut(Math.min(1, k / 0.6)), r = 26 - q * 16, locked = k > 0.6;
+  const col = locked ? '#ffffff' : f.col, l = 4;
+  ctx.globalAlpha = locked && Math.floor(k * 20) % 2 ? 0.5 : 1;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const x = p.x + sx * r, y = p.y + sy * r;
+    line(x, y, x - sx * l, y, col, 1); line(x, y, x, y - sy * l, col, 1);
+  }
+  px(p.x, p.y, col);
+  if (locked) txt('LOCK', p.x + r + 3, p.y - r + 4, col, 8);
+  ctx.globalAlpha = 1;
+};
+// a number on the screen of the axe head (world)
+FX_DRAW.crtNum = (f, k) => {
+  const p = f.get(), y = p.y - 12 - k * 4;
+  ctx.globalAlpha = 1 - easeIn(k);
+  rect(p.x - 5, y - 8, 11, 10, '#04160c'); rect(p.x - 5, y - 8, 11, 1, CRT); rect(p.x - 5, y + 1, 11, 1, CRT);
+  txt(f.text, p.x + 1, y, CRT, 10, 'center');
+  ctx.globalAlpha = 1;
+};
+// the TV's on-screen display in the corner (screen)
+FX_DRAW.osd = (f, k) => {
+  ctx.globalAlpha = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
+  txt(f.text, -OX + 13, 41, '#000000', 14);
+  txt(f.text, -OX + 12, 40, CRT, 14);
+  ctx.globalAlpha = 1;
+};
+FX_SCREEN.add('osd');
 FX_SCREEN.add('lensDrops'); FX_SCREEN.add('foamFlood'); FX_SCREEN.add('foamCloud');
 // the verse, as film subtitles in the lower letterbox bar, and the
 // fade to white at the end
@@ -1163,6 +1214,20 @@ function drawAwakenSub(C, k, now, y) {
   txt(A.sub.text, 160, y + rise, mixHex('#ffffff', C.col, 0.35), size, 'center');
   ctx.globalAlpha = 1; ctx.textAlign = 'left';
 }
+
+// every effect that belongs to a finisher: cleared when it ends (or is skipped)
+const CINE_FX = new Set(['cineLayer', 'cutin', 'finale', 'gather', 'glint', 'megaSlash', 'focusLines', 'tvCut', 'tvOff',
+  'skyBolt', 'floorArcs', 'powerFlicker', 'blackout', 'geyser', 'lensDrops', 'foamFlood', 'canBlast', 'foamCloud',
+  'bigBubble', 'lockOn', 'crtNum', 'osd', 'smokeCloud']);
+// a tap or a key during a finisher fast-forwards it
+function skipCine(e) {
+  if (G.mode !== 'combat' || !CB.cine || CB.cine.skip) return;
+  if (e.type === 'keydown' && (e.repeat || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt')) return;
+  CB.cine.skip = true;
+  CB.slowUntil = 0;
+}
+document.addEventListener('keydown', skipCine, true);
+document.addEventListener('pointerdown', skipCine, true);
 
 async function egoCinematic(s, T, stats) {
   const U = s.unit, w = s.page.ego;
@@ -1188,7 +1253,7 @@ async function egoCinematic(s, T, stats) {
   const burst = !!(w.burstBy && w.burstBy[U.id]);
   let inflicted = false;   // for inflictOnce weapons
   CB.stMul = script.stMul || 1;
-  if (CB.instant || !a || !ta) {
+  if (CB.instant || CFG.egoAnim === 'no' || !a || !ta) {
     for (const r of coins) {
       const dealt = resolveHit(T, r, stats, U);
       if (dealt > 0 && inflict && !(w.inflictOnce && inflicted)) { inflicted = true; for (const k in inflict) addStatus(T, k, inflict[k]); }
@@ -1276,29 +1341,34 @@ async function egoCinematic(s, T, stats) {
   CB.cine = { w, col, stage: w.stage || w.id, start: t0, cx: (a.x + ta.x) / 2, cy: mc.c.y, ids: T2 ? [U.id, T.id, T2.id] : [U.id, T.id], aw: A, mote: AW.mote };
   const say = (i) => { A.sub = AW.lines[i] ? { text: AW.lines[i], at: performance.now() } : null; };
   fx('cineLayer', 0, 0, 60000);
+  const full = CFG.egoAnim !== 'corta';
   // 1) the awakening: the stage rises behind a sunburst, the camera closes
   //    in on the wielder and the weapon drinks in light until it glints
-  SFX.play('awaken');
-  tween(A, { rays: 1 }, 700, easeOut);
-  c.f({ pose: AW.pose, tilt: 0, ms: 220 });
-  const ch = chest(U);
-  camTo({ z: 3, x: ch.x + dir * 8, y: ch.y + 9 }, 560);
-  await wait(300);
-  say(0);
-  tween(A, { aura: 1 }, 900);
-  fx('gather', ch.x, ch.y, 1150, { a, col, n: 30, mote: AW.mote });
-  await wait(1150);
-  fx('glint', ch.x, ch.y, 560, { a, col, pt: GLINT_PT[w.kind] || [4, -4], mote: AW.mote });
-  SFX.play('glint');
-  awakenMote(CB.cine, ch.x + dir * 6, ch.y - 4, 8, { spread: 3, speed: 1.4 });
-  await camTo({ z: 3.2, x: ch.x + dir * 8, y: ch.y + 9 }, 140);
-  await wait(380);
+  if (full) {
+    SFX.play('awaken');
+    tween(A, { rays: 1 }, 700, easeOut);
+    c.f({ pose: AW.pose, tilt: 0, ms: 220 });
+    const ch = chest(U);
+    camTo({ z: 3, x: ch.x + dir * 8, y: ch.y + 9 }, 560);
+    await wait(300);
+    say(0);
+    tween(A, { aura: 1 }, 900);
+    fx('gather', ch.x, ch.y, 1150, { a, col, n: 30, mote: AW.mote });
+    await wait(1150);
+    fx('glint', ch.x, ch.y, 560, { a, col, pt: GLINT_PT[w.kind] || [4, -4], mote: AW.mote });
+    SFX.play('glint');
+    awakenMote(CB.cine, ch.x + dir * 6, ch.y - 4, 8, { spread: 3, speed: 1.4 });
+    await camTo({ z: 3.2, x: ch.x + dir * 8, y: ch.y + 9 }, 140);
+    await wait(380);
+  } else tween(A, { rays: 1 }, 400, easeOut);
   // 2) the cut-in with the weapon's name
   SFX.play(w.risk === 'ALEPH' ? 'aleph' : 'rare');
-  fx('cutin', 160, 0, 1500, { col, col2: script.band, kind: w.kind, name: w.name.toUpperCase(), risk: w.risk, abno: w.abno,
-    who: U.name, look: { hat: U.hat, armless: U.armless, bandaged: U.bandaged }, pose: script.cutPose, rot: script.cutRot });
-  c.cam(1.3, 300);
-  await wait(1300);
+  if (full) {
+    fx('cutin', 160, 0, 1500, { col, col2: script.band, kind: w.kind, name: w.name.toUpperCase(), risk: w.risk, abno: w.abno,
+      who: U.name, look: { hat: U.hat, armless: U.armless, bandaged: U.bandaged }, pose: script.cutPose, rot: script.cutRot });
+    c.cam(1.3, 300);
+    await wait(1300);
+  }
   // 3) the action, under the second line of the verse
   tween(A, { aura: 0.5 }, 300);
   say(1);
@@ -1308,17 +1378,19 @@ async function egoCinematic(s, T, stats) {
   c.trail(null, false);
   // 4) the aftermath: the camera pulls back wide, the sunburst settles and
   //    the last line comes on a fade to white
-  await wait(260);
-  camTo({ z: 1.12, x: (a.x + (a.ox || 0) + ta.x + (ta.ox || 0)) / 2, y: camY(U, T) }, 700);
-  tween(A, { aura: 0, rays: 0.7 }, 700);
-  await wait(450);
-  say(2);
-  await (ENDING[w.id] || ENDING._default)(c, A);
+  if (full) {
+    await wait(260);
+    camTo({ z: 1.12, x: (a.x + (a.ox || 0) + ta.x + (ta.ox || 0)) / 2, y: camY(U, T) }, 700);
+    tween(A, { aura: 0, rays: 0.7 }, 700);
+    await wait(450);
+    say(2);
+    await (ENDING[w.id] || ENDING._default)(c, A);
+  }
   // 5) the closing card
   CB.slowUntil = performance.now() + 700;
   fx('finale', 160, 0, 1700, { text: script.name || w.name.toUpperCase(), col, dmg: dealtTotal });
   SFX.play('rare');
-  await wait(1500);
+  await wait(full ? 1500 : 1000);
   A.sub = null;
   CB.cine.out = performance.now();
   tween(ta, { ox: 0, oy: 0, tilt: 0, sq: 0 }, 300, easeInOut);
@@ -1327,7 +1399,8 @@ async function egoCinematic(s, T, stats) {
   if (a.y !== y0) tween(a, { y: y0 }, 200);
   await wait(280);
   CB.cine = null;
-  CB.fx = CB.fx.filter(f => f.type !== 'cineLayer');
+  CB.slowUntil = 0;
+  CB.fx = CB.fx.filter(f => !CINE_FX.has(f.type));
   cineReset();
   ta.shake = false;
   if (!T.kind) { ta.pose = null; ta.poseMs = null; }
@@ -1459,7 +1532,17 @@ const FINISHERS = {
     await c.cam(2.05, 300, 6);
     fx('focus', 160, 0, 900, { cy: 60, col: '#4ad8ff' });
     await c.f({ pose: 'aim', x: c.at('aim', 22), tilt: 0, ms: 260 });
-    for (let i = 0; i < 6; i++) { const m = wpnW(a, ...WP.muzzle); debris('drop', m.x, m.y, 1, { angle: Math.PI / 2, spread: 0.3, speed: 0.3, cols: SODA, size: 1, g: 0.12 }); await c.wait(60); }
+    // shakes the gun like a can, harder and harder: the pressure builds
+    for (let i = 0; i < 8; i++) {
+      a.ego.rot = (i % 2 ? 0.3 : -0.3) * (0.5 + i / 10);
+      const m = wpnW(a, ...WP.muzzle);
+      debris('foam', m.x, m.y, 1 + (i >> 1), { angle: -Math.PI / 2, spread: 1.4, speed: 0.6 + i * 0.1, cols: SODA, size: 1.3, life: 50 });
+      if (i % 3 === 0) SFX.play('whoosh');
+      await c.wait(55);
+    }
+    a.ego.rot = 0;
+    c.word('¡PSHH...!', { size: 10, col: '#c8f8ff', dx: -20, dy: -6, ms: 500 });
+    for (let i = 0; i < 4; i++) { const m = wpnW(a, ...WP.muzzle); debris('drop', m.x, m.y, 1, { angle: Math.PI / 2, spread: 0.3, speed: 0.3, cols: SODA, size: 1, g: 0.12 }); await c.wait(60); }
     SFX.play('gun_click');
     await c.wait(180);
     // the shot: recoil kicks the barrel up, a jet of soda punches the torso
@@ -1472,11 +1555,13 @@ const FINISHERS = {
     sodaBurst(c, at, true);
     debris('tab', at.x, at.y, 3, { angle: away(c, 1.2), speed: 2.6, bounce: 0.5, life: 120 });
     c.word('¡FSSSHH!', { size: 18, col: '#c8f8ff' });
-    await c.f({ pose: 'aim', x: c.at('aim', 22) - 4, tilt: 0, ms: 200 });
+    // the recoil skids him back through his own puddle
+    await c.f({ pose: 'aim', x: c.at('aim', 22) - 14, tilt: -0.06, ms: 200 });
+    dust(c.U, 4, -c.dir); decal('puddle', a.x + (a.ox || 0) - c.dir * 4, CP.floor, { col: '#2a9ac0', r: 9, grow: 300 });
     // lowers the gun; the nozzle keeps fizzing
     c.weapon({ rot: 0.5 }, 300, easeInOut);
     for (let i = 0; i < 8; i++) { const n = wpnW(a, ...WP.muzzle); debris('foam', n.x, n.y, 1, { speed: 0.4, cols: SODA, size: 1.2, life: 60 }); await c.wait(50); }
-    await c.f({ pose: 'hold', x: c.at('aim', 22) - 4, ms: 160 });
+    await c.f({ pose: 'hold', x: c.at('aim', 22) - 14, ms: 160 });
   } },
 
   // Gonza: a back-flip away, shakes and racks the gun, a fizzing sight
@@ -1502,6 +1587,7 @@ const FINISHERS = {
     fx('sight', 0, 0, 760, { col: '#4ad8ff', get: () => ({ m: wpnW(a, ...WP.muzzle), t: c.front(0.55) }) });
     while (performance.now() < sightEnd) await c.wait(50);
     fx('focus', 160, 0, 900, { cy: 60, col: '#4ad8ff' });
+    const pops = { at: 0 };
     for (let i = 0; i < 4; i++) {
       const last = i === 3, m = sodaMuzzle(c), at = c.front(0.5 + (i % 2 ? 0.08 : -0.04));
       fx('sodaShot', 0, 0, 70, { x0: m.x, y0: m.y, x1: at.x, y1: at.y });
@@ -1510,9 +1596,16 @@ const FINISHERS = {
       await c.f({ pose: 'kickback', x: -44, tilt: -0.06, ms: last ? 34 : 22, hit: true, stop: last ? 90 : 26 });
       c.hit({ at, sfx: 'pierce', react: last ? { kb: 16, up: 2, tilt: 0.3 } : { kb: 5, tilt: 0.12 } });
       sodaBurst(c, at, last);
+      // the shot leaves a bubble clinging to the body...
+      fx('bigBubble', 0, 0, 4000, { i, pops, get: () => ({ x: c.front(0.5).x + c.dir * (2 + (i % 2) * 4), y: c.front(0.32 + i * 0.12).y }) });
       c.word(['¡PAM!', '¡PAM!', '¡PAM!', '¡PAAM!'][i], { dx: (i - 1.5) * 6, dy: -i * 3, size: 12 + i * 2, ms: 500 });
       await c.f({ pose: 'aim', x: -42, ms: last ? 60 : 30 });
     }
+    // ...and the four of them pop one after another
+    await c.wait(220);
+    pops.at = performance.now();
+    for (let i = 0; i < 4; i++) setTimeout(() => { if (CB.cine) SFX.play('drip'); }, i * 110);
+    c.word('POP POP POP POP', { size: 10, col: '#ffffff', dy: -16, ms: 700 });
     // twirl and lower
     tween(a.ego, { rot: Math.PI * 2 }, 420, easeOut).then(() => { a.ego.rot = 0; });
     SFX.play('whoosh');
@@ -1549,6 +1642,9 @@ const FINISHERS = {
       const at = tgt();
       c.hit({ at, sfx: 'slash', react: last ? { kb: 18, up: 3, tilt: 0.34 } : { kb: 6, tilt: 0.18 } });
       zap(c, at, last ? 8 : 3, last ? 26 : 14);
+      // the crack: the tip outruns its own sound
+      fx('ring2', at.x, at.y, 200, { r: last ? 16 : 10, col: '#ffffff', sy: 0.6 });
+      fx('star', at.x, at.y, 160, { r: last ? 14 : 9, col: '#ffffff', rot: Math.random() * TAU, n: 6 });
       crawl(c, last ? 700 : 260, last ? 3 : 1);
       if (last) { decal('scorch', at.x, CP.floor, { r: 14, col: ELEC }); debris('smoke', at.x, at.y, 6, { speed: 0.5, col: '#3a3a48', size: 3, life: 90 }); fx('focus', 160, 0, 420, { cy: 60, col: ELEC }); }
       c.word(['¡CHAS!', '¡ZZT!', '¡¡KRZZZT!!'][i], { dy: -i * 4, size: last ? 18 : 13, col: last ? '#ffffff' : ELEC });
@@ -1596,8 +1692,14 @@ const FINISHERS = {
     CP.rope.ctrl.spin = 0.15;
     await c.f({ pose: 'brace', x: c.at('brace', 34), tilt: -0.2, sq: 0.05, ms: 160 });
     tween(ta, { sq: 0.08 }, 160);
-    c.word('...', { size: 12, col: '#ffffff' });
-    for (let i = 0; i < 3; i++) { CP.rope.charge = i + 1; const p = CP.rope.pts[3 + i * 5]; zap(c, p, 1, 8); await c.wait(140); }
+    // the coil rings like a phone nobody will answer
+    for (let i = 0; i < 3; i++) {
+      CP.rope.charge = i + 1; const p = CP.rope.pts[3 + i * 5]; zap(c, p, 1, 8);
+      c.word(i < 2 ? 'riiing' : '¡RIIIING!', { size: 9 + i * 3, col: i < 2 ? ELEC : '#ffffff', dx: (i - 1) * 10, dy: -8 - i * 5, ms: 420 });
+      SFX.play('alert');
+      tween(ta, { ox: (ta.ox || 0) + 1 }, 30).then(() => tween(ta, { ox: (ta.ox || 0) - 1 }, 60));
+      await c.wait(200);
+    }
     await c.cam(2.0, 160);
     fx('focus', 160, 0, 700, { cy: 60, col: ELEC });
     // the discharge
@@ -1652,7 +1754,10 @@ const FINISHERS = {
     for (let i = 0; i < 4; i++) { const t = wpnW(a, -6, -1); debris('foam', t.x, t.y, 1, { speed: 0.5, cols: SODA, size: 1.4, life: 50 }); await c.wait(70); }
     if (c.ta2) camTo({ z: 1.35, x: (a.x + (a.ox || 0) + c.ta.x + c.ta2.x) / 3, y: camY(c.U, c.T) }, 260);
     fx('focus', 160, 0, 700, { cy: 60, col: '#4ad8ff' });
-    await c.wait(240);
+    fx('lockOn', 0, 0, 700, { col: '#4ad8ff', get: () => c.front(0.5) });
+    for (let i = 0; i < 3; i++) { SFX.play('select'); await c.wait(150); }
+    SFX.play('confirm');
+    await c.wait(120);
     // second rocket: straight into the cloud
     m = rocketLaunch(c);
     const at = c.front(0.5);
@@ -1702,6 +1807,9 @@ const FINISHERS = {
     fx('speed', 160, 0, 500, { dir: c.dir, seed: 11 });
     CB.slowUntil = performance.now() + 120;
     c.trail(WP.rocketStock);
+    fx('ring2', boom.x, boom.y - 6, 300, { r: 18, col: '#ffffff', sy: 0.7 });
+    { const x0 = a.x + (a.ox || 0), y = a.y - 14;
+      for (let i = 0; i < 6; i++) debris('foam', x0 + c.dir * i * 8, y + (Math.random() - 0.5) * 4, 2, { speed: 0.3, cols: SODA, size: 1.8, life: 70 }); }
     await c.f({ pose: 'lunge', x: c.at('lunge', 10), y: -6, tilt: 0.3, ms: 40, ghost: 4 });
     await c.f({ pose: 'butt', x: c.at('butt', 8), y: 0, tilt: 0.24, sq: 0.08, ms: 30, hit: true, stop: 140, ghost: 2 });
     c.trail(null, false);
@@ -1741,6 +1849,12 @@ const FINISHERS = {
     await c.f({ pose: 'overhead', x: X - 10, tilt: -0.2, sq: -0.06, ms: 330 });
     await chargeUp(c, 'crt', 450, 'overhead');
     a.ego.rot = -0.5;
+    // the screen on the axe head counts down
+    for (const n of ['3', '2', '1']) {
+      fx('crtNum', 0, 0, 230, { text: n, get: () => wpnW(a, ...WP.axeHead) });
+      SFX.play('dice', { roll: 4 + Number(n) });
+      await c.wait(230);
+    }
     await c.cam(2.1, 220, 4);
     // the jump
     await c.f({ pose: 'air', x: X - 6, y: -14, tilt: -0.1, ms: 100, sfx: 'whoosh' });
@@ -1794,6 +1908,9 @@ const FINISHERS = {
       debris('shard', at.x, at.y, last ? 10 : 3, { angle: away(c, last ? 1.2 : 0.4), speed: 2.4, cols: GLASS, size: 1.3, bounce: 0.4, life: 90 });
       debris('px', at.x, at.y, last ? 8 : 3, { angle: away(c, 0.6), speed: 2, cols: [CRT, '#ffffff'], size: 1.2, bounce: 0.4, life: 70 });
       fx('ring2', a.x + (a.ox || 0), CP.floor - 1, 220, { r: 12 + i * 2, col: CRT, sy: 0.3 });
+      // each pass changes the channel
+      CB.fx = CB.fx.filter(f => f.type !== 'osd');
+      fx('osd', 160, 0, last ? 900 : 380, { text: last ? 'CH --  SIN SEÑAL' : `CH 0${i + 1}` });
       if (i >= 2) dust(c.U, 2 + i, -c.dir);
       if (i === 3) fx('speed', 160, 0, 700, { dir: c.dir, seed: 3 });
       ms *= 0.72;
