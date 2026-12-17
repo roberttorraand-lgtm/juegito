@@ -353,6 +353,23 @@ Object.assign(RECIPES, {
   whoosh: RECIPES.evade, coins: RECIPES.select, rare: RECIPES.light, aleph: RECIPES.victory,
   gunshot: RECIPES.pierce, gun_click: RECIPES.select, spark: RECIPES.reboot, scrape: RECIPES.thud,
 });
+// E.G.O awakening
+Object.assign(RECIPES, {
+  // a low swell rising under the first verse
+  awaken(S, t) { S.osc('sawtooth', 55, t, 1.5, 0.05, 110, 0.7); S.osc('sine', 110, t, 1.5, 0.09, 220, 0.6); S.noise(t, 1.3, 0.16, 'bandpass', 300, 3200, 2); },
+  // light catching the weapon's edge: a bright, high ting
+  glint(S, t) { S.osc('sine', 3136, t, 0.55, 0.08); S.osc('sine', 4699, t + 0.01, 0.4, 0.04); S.osc('triangle', 6272, t, 0.08, 0.03); },
+  // the signature strike: a tearing rush into a deep boom
+  // each E.G.O's own signature strike and ending
+  tvcut(S, t) { S.noise(t, 0.5, 0.5, 'highpass', 3000, 6000, 0.7); S.osc('sawtooth', 1800, t, 0.45, 0.05, 120); S.osc('square', 60, t, 0.3, 0.12, 40); },
+  tvoff(S, t) { S.osc('sine', 2600, t, 0.45, 0.06, 90); S.noise(t, 0.06, 0.3, 'highpass', 5000, 5000, 1); S.osc('square', 50, t + 0.42, 0.05, 0.15); },
+  thunder(S, t) { S.noise(t, 0.12, 0.7, 'highpass', 4000, 1500, 0.8); S.noise(t + 0.06, 1.4, 0.45, 'lowpass', 700, 60, 1); S.osc('sine', 70, t + 0.05, 1.1, 0.4, 30); },
+  powerdown(S, t) { S.osc('sawtooth', 240, t, 1.1, 0.08, 35); S.noise(t, 0.05, 0.35, 'bandpass', 2500, 2500, 2); },
+  geyser(S, t) { S.noise(t, 0.9, 0.35, 'bandpass', 1500, 7000, 1.5); S.osc('sine', 320, t, 0.18, 0.3, 70); S.noise(t + 0.05, 0.4, 0.3, 'lowpass', 2500, 400, 1); },
+  blast(S, t) { S.osc('sine', 110, t, 0.9, 0.7, 28); S.noise(t, 0.7, 0.6, 'lowpass', 2200, 90, 0.8); S.noise(t + 0.2, 1.2, 0.2, 'bandpass', 5000, 3000, 1); },
+  fizz(S, t) { S.noise(t, 1.6, 0.28, 'bandpass', 3000, 8000, 1.2); S.noise(t + 0.3, 1.2, 0.12, 'highpass', 6000, 9000, 1); },
+  megaslash(S, t) { S.noise(t, 0.35, 0.55, 'bandpass', 9000, 900, 1); S.osc('sine', 2600, t, 0.4, 0.05, 900); S.osc('sine', 120, t + 0.05, 0.75, 0.55, 30); S.noise(t + 0.05, 0.6, 0.35, 'lowpass', 1500, 120, 1); },
+});
 Object.assign(RECIPES, { punch: RECIPES.blunt, locker: RECIPES.block, door: RECIPES.thud, item: RECIPES.light, drip: RECIPES.select });
 
 // ---------------------------------------------------------------------

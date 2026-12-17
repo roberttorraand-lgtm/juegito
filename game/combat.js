@@ -891,7 +891,7 @@ async function dashTo(u, x, ms, back) {
   a.pose = null;
 }
 
-const trail = (a, dir, n = 2) => { a.ghosts = Array.from({ length: n }, (_, i) => ({ dx: -dir * (6 + i * 6), a: 0.32 - i * 0.12 })); };
+const trail = (a, dir, n = 2) => { if (!a) return; a.ghosts = Array.from({ length: n }, (_, i) => ({ dx: -dir * (6 + i * 6), a: 0.32 - i * 0.12 })); };
 
 // The attacker's swing for one die, ending at the moment of impact.
 // The attacker's move for one coin, ending at the moment of impact (moves.js).

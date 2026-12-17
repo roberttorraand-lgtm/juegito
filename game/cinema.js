@@ -25,6 +25,7 @@ function cineBackdrop(t) {
     rect(-OX, 0, VW, H, '#06040a');
   }
   ctx.globalAlpha = k;
+  awakenRays(C, now);
   light(C.cx || 160, C.cy || 80, 130, 60, C.col, 0.13, 6);
   ctx.globalAlpha = 1;
   drawDecals(now);
@@ -118,6 +119,7 @@ function drawCineOverlay(t) {
   const now = performance.now();
   const k = Math.min(1, (now - C.start) / 220) * (C.out ? Math.max(0, 1 - (now - C.out) / 260) : 1);
   const bar = Math.round(24 * k);
+  drawAwakenOverlay(C, k, now);
   rect(-OX, 0, VW, bar, '#000');
   rect(-OX, H - bar - 22 * k, VW, bar + 22 * k, '#000');
   rect(-OX, bar, VW, 1, C.col);
@@ -129,6 +131,7 @@ function drawCineOverlay(t) {
     riskChip(C.w.risk, W + OX - 40, H - 25, 30);
     ctx.globalAlpha = 1;
   }
+  drawAwakenSub(C, k, now, H - bar - 22 * k + 12);
 }
 
 // ---------------------------------------------------------------------
@@ -600,6 +603,7 @@ FX_DRAW.cineLayer = () => {
   const now = performance.now();
   stepCine(now); stepRope(now); sampleTrail(now);
   drawTrail(now); drawRope(now); drawParts();
+  awakenAura(now);
 };
 
 // ---- the target's body reacts to every blow: knocked back, bent, springing back
@@ -617,6 +621,516 @@ async function react(c, o = {}, who) {
   tween(ta, { oy: 0 }, 140 + up * 10, easeIn).then(() => { if (up > 4) { dust(T, 6); SFX.play('blunt'); } });
   await tween(ta, { tilt: 0 }, 520, springEase);
   if (!big && !o.keep) { ta.pose = null; ta.poseMs = null; }
+}
+
+// ---------------------------------------------------------------------
+//  Awakening: the frame around every finisher, after Limbus. The world
+//  turns into the weapon's stage under a slow sunburst, the camera closes
+//  on the wielder while the weapon drinks in light until it glints, a verse
+//  runs as subtitles, the last blow tears across the whole stage and the
+//  scene pulls back wide and fades to white on the final line.
+// ---------------------------------------------------------------------
+const AWAKEN = {
+  soda: { pose: 'hold', mote: 'bubble', lines: ['Una lata abierta ya no vuelve a cerrarse.', 'Todo lo que agité por dentro sube a la superficie...', '...y no quedará ni la espuma.'] },
+  cohete: { pose: 'aim', mote: 'bubble', lines: ['Agítala. Agítala hasta que duela.', 'La presión que callé tiene que salir por algún lado...', '...que salga toda de una vez.'] },
+  latigo: { pose: 'ready', mote: 'spark', lines: ['La línea sigue ocupada.', 'Nadie contesta al otro lado de la llamada...', '...así que yo la cortaré.'] },
+  hacha: { pose: 'ready', mote: 'pixel', lines: ['Se ha perdido la señal.', 'Lo que no consigo sintonizar...', '...lo parto en dos.'] },
+  _default: { pose: 'ready', mote: 'spark', lines: ['Esto es lo que guardaba dentro.', 'Míralo de cerca...', '...porque no lo volverás a ver.'] },
+};
+// the point of each weapon that catches the light
+const GLINT_PT = { axe: WP.axeEdge, sodagun: WP.muzzle, rocket: WP.rocketMuzzle, whip: [3, -3] };
+const awActor = (C) => C && C.ids && G.actors[C.ids[0]];
+// themed motes: bubbles, sparks or green pixels coming off the weapon
+function awakenMote(C, x, y, n = 1, o = {}) {
+  if (!C) return;
+  const m = C.mote, cols = [C.col, '#ffffff'];
+  if (m === 'bubble') debris('foam', x, y, n, { angle: -Math.PI / 2, spread: 1.2, speed: 0.5, cols: SODA, size: 1.3, life: 70, ...o });
+  else if (m === 'pixel') debris('px', x, y, n, { angle: -Math.PI / 2, spread: 1.4, speed: 0.7, cols: [C.col, '#1a5a3a', '#ffffff'], size: 1, life: 50, g: -0.02, ...o });
+  else debris('spark', x, y, n, { angle: -Math.PI / 2, spread: 1.8, speed: 0.9, cols, life: 36, g: -0.01, bounce: 0.4, ...o });
+}
+// behind the duel: a slowly turning sunburst rising from the wielder,
+// held above the floor line like a horizon
+function awakenRays(C, now) {
+  const A = C.aw, a = awActor(C);
+  if (!A || A.rays <= 0.01 || !a) return;
+  const V = a._sm || a, cx = a.x + (V.ox || 0), cy = a.y - 18, a0 = ctx.globalAlpha;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-OX - 400, -400, VW + 800, a.y + 400); ctx.clip();
+  const rot = now / 5200, n = 24, R = 460;
+  for (let i = 0; i < n; i++) {
+    const t0 = rot + (i / n) * TAU, wd = (0.35 + hash(i * 5) * 0.65) * (TAU / n) * 0.6;
+    ctx.globalAlpha = a0 * A.rays * (0.06 + hash(i * 11) * 0.1);
+    ctx.fillStyle = i % 3 ? C.col : '#ffffff';
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(t0) * R, cy + Math.sin(t0) * R);
+    ctx.lineTo(cx + Math.cos(t0 + wd) * R, cy + Math.sin(t0 + wd) * R);
+    ctx.closePath(); ctx.fill();
+  }
+  // thin bright streaks flying out along the rays
+  for (let i = 0; i < 16; i++) {
+    const t0 = hash(i * 3) * TAU + rot, r0 = 16 + ((now / 3 + hash(i) * 300) % 300);
+    ctx.globalAlpha = a0 * A.rays * 0.4 * (1 - r0 / 320);
+    line(cx + Math.cos(t0) * r0, cy + Math.sin(t0) * r0, cx + Math.cos(t0) * (r0 + 20), cy + Math.sin(t0) * (r0 + 20), '#ffffff', 1);
+  }
+  ctx.restore();
+  light(cx, cy, 80, 70, C.col, 0.2 * A.rays * a0, 5);
+  ctx.globalAlpha = a0;
+}
+// over the duel: the weapon's aura, pulsing, shedding motes
+function awakenAura(now) {
+  const C = CB.cine, a = awActor(C);
+  if (!C || !C.aw || C.aw.aura <= 0.01 || !a || !a.ego || !a._hand) return;
+  const A = C.aw, p = wpnW(a, 2, -3), pulse = 0.8 + Math.sin(now / 85) * 0.2;
+  const r = (8 + 6 * A.aura) * pulse;
+  light(p.x, p.y, r, r, C.col, 0.3 * A.aura, 4);
+  light(p.x, p.y, r * 0.35, r * 0.35, '#ffffff', 0.18 * A.aura, 2);
+  if (Math.random() < 0.45 * A.aura) awakenMote(C, p.x + (Math.random() - 0.5) * 10, p.y + (Math.random() - 0.5) * 8);
+}
+// the signature strike: each weapon's last blow ends its own way
+function awakenStrike(c, at) {
+  const C = CB.cine;
+  if (!C) return;
+  const now = performance.now();
+  CB.slowUntil = Math.max(CB.slowUntil || 0, now + 420);
+  (STRIKE[c.w.id] || STRIKE._default)(c, at, C);
+  awakenMote(C, at.x, at.y, 10, { angle: away(c, 0.6), spread: 2.6, speed: 2.2 });
+  if (CFG.impactFrames) fx('invert', 160, 0, 80, { col: c.col });
+  G.flash = { color: c.col, start: now, ms: 200, a: 0.45 };
+  shake(320);
+}
+const STRIKE = {
+  // the screen axe cuts the picture itself in two
+  hacha(c, at) {
+    fx('tvCut', 160, 0, 720, { p: toScreen(at.x, at.y), rot: (c.dir > 0 ? 0.42 : -0.42) + (Math.random() - 0.5) * 0.12 });
+    debris('px', at.x, at.y, 26, { angle: away(c, 0.5), spread: 2.8, speed: 3.2, cols: [CRT, '#ffffff', '#1a5a3a'], size: 1, life: 50, g: 0.08 });
+    SFX.play('tvcut');
+  },
+  // the whip calls the lightning down on its target
+  latigo(c, at) {
+    const f = feet(c.T);
+    fx('skyBolt', f.x, f.y, 560, { col: ELEC, top: f.y - 220 });
+    fx('floorArcs', f.x, f.y, 560, { col: ELEC });
+    fx('powerFlicker', 160, 0, 480, {});
+    zap(c, at, 6, 26);
+    SFX.play('thunder');
+  },
+  // the soda gun makes the ground under its target erupt
+  soda(c, at) {
+    const f = feet(c.T);
+    fx('geyser', f.x, f.y, 1050, {});
+    fx('lensDrops', 160, 0, 1800, { seed: Math.floor(Math.random() * 100) });
+    sodaBurst(c, at, true);
+    setTimeout(() => { if (CB.cine) debris('drop', f.x, f.y - 160, 22, { angle: Math.PI / 2, spread: 2.6, speed: 1.4, cols: SODA, size: 1.4, g: 0.16 }); }, 420);
+    SFX.play('geyser');
+  },
+  // the soda rocket bursts like a shaken can
+  cohete(c, at) {
+    fx('canBlast', at.x, at.y, 1000, { col: '#4ad8ff', floor: CP.floor, dir: c.dir });
+    debris('spark', at.x, at.y, 14, { angle: -Math.PI / 2, spread: 3.2, speed: 4.5, cols: ['#d0303c', '#ffffff', '#c0c8d0'], size: 1.6, bounce: 0.4, life: 80 });
+    debris('foam', at.x, at.y, 18, { angle: -Math.PI / 2, spread: 2.8, speed: 1.3, cols: SODA, size: 2.4, life: 90, jx: 10, jy: 6 });
+    SFX.play('blast');
+  },
+  // any other weapon: one stroke torn across the whole stage
+  _default(c, at) {
+    fx('megaSlash', at.x, at.y, 620, { col: c.col, rot: (c.dir > 0 ? -0.32 : 0.32) + (Math.random() - 0.5) * 0.12, dir: c.dir });
+    fx('focusLines', 160, 80, 560, { col: c.col });
+    SFX.play('megaslash');
+  },
+};
+// and each one closes the scene its own way, under the last line of the verse
+const ENDING = {
+  // the picture folds into a line, then a dot, like an old TV switched off
+  async hacha() { fx('tvOff', 160, 0, 2100, {}); SFX.play('tvoff'); await wait(1150); },
+  // the lights fail and only the dead line crackles in the dark
+  async latigo() { fx('blackout', 160, 0, 2100, {}); SFX.play('powerdown'); await wait(1150); },
+  // foam rises from below and swallows the screen
+  async soda() { fx('foamFlood', 160, 0, 2100, {}); SFX.play('fizz'); await wait(1100); },
+  // a cloud of foam billows out of the blast and fills the view
+  async cohete(c) { const f = feet(c.T); fx('foamCloud', 160, 0, 2100, { p: toScreen(f.x, f.y - 14) }); SFX.play('fizz'); await wait(1100); },
+  async _default(c, A) {
+    await tween(A, { white: CFG.softFlash ? 0.72 : 0.92 }, 650, easeIn);
+    await wait(500);
+    tween(A, { white: 0 }, 900, easeOut);
+  },
+};
+// where a world point shows on screen under the combat camera (as camOn)
+function toScreen(x, y) {
+  const c = CB.cam;
+  if (!c || (c.z === 1 && c.x === 160 && c.y === 100)) return { x, y };
+  const z = Math.max(1, c.z);
+  const cx = Math.min(W + OX - (W + OX - 160) / z, Math.max(-OX + (160 + OX) / z, c.x));
+  const cy = Math.min(H - (H - 100) / z, Math.max(100 / z, c.y));
+  return { x: 160 + (x - cx) * z, y: 100 + (y - cy) * z };
+}
+// a copy of the frame drawn so far, for effects that cut or fold the picture
+let SNAP = null;
+function snapshot() {
+  const cv = ctx.canvas;
+  if (!SNAP) SNAP = document.createElement('canvas');
+  if (SNAP.width !== cv.width || SNAP.height !== cv.height) { SNAP.width = cv.width; SNAP.height = cv.height; }
+  const g = SNAP.getContext('2d');
+  g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-over';
+  return SNAP;
+}
+// draws the screen rect (x, y, w, h) of a snapshot at (dx, dy), in game units
+function blitSnap(S, x, y, w, h, dx, dy, dw = w, dh = h) {
+  const k = S.width / VW;
+  ctx.drawImage(S, (x + OX) * k, y * k, w * k, h * k, dx, dy, dw, dh);
+}
+// the long smear of the signature strike, tapered at both ends
+FX_DRAW.megaSlash = (f, k) => {
+  const grow = easeOut(Math.min(1, k / 0.16)), fade = k < 0.3 ? 1 : 1 - easeIn((k - 0.3) / 0.7);
+  const L = 440 * grow, th = 3 + 10 * fade;
+  ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+  const op = ctx.globalCompositeOperation;
+  ctx.globalAlpha = 0.5 * fade;
+  ctx.fillStyle = f.col;
+  ctx.beginPath(); ctx.moveTo(-L, 0); ctx.quadraticCurveTo(0, -th * 2.2, L, 0); ctx.quadraticCurveTo(0, th * 0.8, -L, 0); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.9 * fade;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(-L * 0.9, 0); ctx.quadraticCurveTo(0, -th, L * 0.9, 0); ctx.quadraticCurveTo(0, th * 0.25, -L * 0.9, 0); ctx.fill();
+  // streaks peeling off along the cut, sliding the way it was swung
+  for (let i = 0; i < 10; i++) {
+    const off = (hash(i * 7) - 0.5) * 34, len = 20 + hash(i * 3) * 60;
+    const x = (hash(i * 13) - 0.5) * L * 1.6 + f.dir * k * 120;
+    ctx.globalAlpha = fade * (0.3 + hash(i) * 0.5);
+    rect(x, off, len, 1, i % 2 ? f.col : '#ffffff');
+  }
+  ctx.globalCompositeOperation = op;
+  ctx.restore(); ctx.globalAlpha = 1;
+};
+// anime focus lines closing in on the centre of the screen
+FX_DRAW.focusLines = (f, k) => {
+  const seed = Math.floor(performance.now() / 45), fade = 1 - easeIn(k);
+  for (let i = 0; i < 40; i++) {
+    const an = (i / 40) * TAU + hash(i * 7 + seed) * 0.12;
+    const r0 = 70 + hash(i * 3 + seed) * 40, r1 = 300, wd = 0.006 + hash(i * 5) * 0.014;
+    ctx.globalAlpha = fade * (0.35 + hash(i + seed) * 0.4);
+    ctx.fillStyle = i % 4 ? '#ffffff' : f.col;
+    ctx.beginPath();
+    ctx.moveTo(f.x + Math.cos(an) * r0, f.y + Math.sin(an) * r0 * 0.7);
+    ctx.lineTo(f.x + Math.cos(an - wd) * r1, f.y + Math.sin(an - wd) * r1 * 0.7);
+    ctx.lineTo(f.x + Math.cos(an + wd) * r1, f.y + Math.sin(an + wd) * r1 * 0.7);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+};
+// light streaming in from all around and gathering in the weapon
+FX_DRAW.gather = (f, k) => {
+  const a = f.a, p = a && a.ego && a._hand ? wpnW(a, 2, -3) : { x: f.x, y: f.y };
+  for (let i = 0; i < f.n; i++) {
+    const d0 = hash(i * 7) * 0.5, q = (k - d0) / 0.5;
+    if (q <= 0 || q >= 1) continue;
+    const an = hash(i * 3) * TAU + q * 1.8, r = (1 - easeIn(q)) * (34 + hash(i * 13) * 46);
+    const r2 = r + 6 + (1 - q) * 8;
+    ctx.globalAlpha = Math.min(1, q * 4) * 0.9;
+    const x1 = p.x + Math.cos(an) * r, y1 = p.y + Math.sin(an) * r * 0.75, cl = i % 3 ? f.col : '#ffffff';
+    if (f.mote === 'bubble') {
+      // bubbles drifting in
+      ctx.strokeStyle = cl; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.arc(x1, y1, 0.8 + hash(i * 5) * 1.8, 0, TAU); ctx.stroke();
+    } else if (f.mote === 'pixel') {
+      // pixels snapping in on the grid, with a dim echo behind
+      const sz = hash(i * 5) > 0.6 ? 2 : 1;
+      rect(Math.round(x1), Math.round(y1), sz, sz, cl);
+      ctx.globalAlpha *= 0.4; rect(Math.round(p.x + Math.cos(an - 0.3) * r2), Math.round(p.y + Math.sin(an - 0.3) * r2 * 0.75), 1, 1, cl);
+    } else if (f.mote === 'spark') {
+      // little arcs jumping in
+      const x2 = p.x + Math.cos(an - 0.2) * r2, y2 = p.y + Math.sin(an - 0.2) * r2 * 0.75;
+      const mx = (x1 + x2) / 2 + (hash(i * 9 + Math.floor(k * 20)) - 0.5) * 6, my = (y1 + y2) / 2 + (hash(i * 11 + Math.floor(k * 20)) - 0.5) * 6;
+      line(x1, y1, mx, my, cl, 1); line(mx, my, x2, y2, cl, 1);
+    } else line(x1, y1, p.x + Math.cos(an - 0.22) * r2, p.y + Math.sin(an - 0.22) * r2 * 0.75, cl, 1);
+  }
+  ctx.globalAlpha = 1;
+  light(p.x, p.y, 5 + k * 9, 5 + k * 9, f.col, 0.3 * Math.min(1, k * 2), 3);
+};
+// the glint: a four-pointed star flaring on the weapon's edge
+FX_DRAW.glint = (f, k) => {
+  const a = f.a, p = a && a.ego && a._hand ? wpnW(a, ...f.pt) : { x: f.x, y: f.y };
+  const s = k < 0.22 ? easeOutBack(k / 0.22) : 1 - easeIn((k - 0.22) / 0.78);
+  if (s <= 0) return;
+  light(p.x, p.y, 12 * s, 12 * s, f.col, 0.45, 3);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(k * 0.9);
+  const L = 18 * s, l = 6 * s;
+  ctx.globalAlpha = Math.min(1, s * 1.4);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, -1.2); ctx.lineTo(L, 0); ctx.lineTo(0, 1.2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -L * 0.75); ctx.lineTo(1.2, 0); ctx.lineTo(0, L * 0.75); ctx.lineTo(-1.2, 0); ctx.closePath(); ctx.fill();
+  ctx.rotate(Math.PI / 4); ctx.fillStyle = f.col;
+  ctx.beginPath(); ctx.moveTo(-l, 0); ctx.lineTo(0, -0.8); ctx.lineTo(l, 0); ctx.lineTo(0, 0.8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -l); ctx.lineTo(0.8, 0); ctx.lineTo(0, l); ctx.lineTo(-0.8, 0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // each weapon's own flourish on the glint
+  ctx.globalAlpha = Math.max(0, 1 - k);
+  if (f.mote === 'bubble') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(p.x, p.y, 3 + k * 16, 0, TAU); ctx.stroke(); }
+  else if (f.mote === 'pixel') { rect(p.x - 26 * s, p.y, 52 * s, 1, CRT); rect(p.x, p.y - 8 * s, 1, 16 * s, CRT); }
+  else if (f.mote === 'spark') for (let j = 0; j < 6; j++) {
+    const an = (j / 6) * TAU + k * 2, r1 = 4 + 8 * s, mx = p.x + Math.cos(an + 0.3) * r1 * 0.6, my = p.y + Math.sin(an + 0.3) * r1 * 0.6;
+    line(p.x + Math.cos(an) * 3, p.y + Math.sin(an) * 3, mx, my, f.col, 1); line(mx, my, p.x + Math.cos(an) * r1, p.y + Math.sin(an) * r1, '#ffffff', 1);
+  }
+  ctx.globalAlpha = 1;
+};
+FX_SCREEN.add('focusLines');
+// ---- the screen axe: the picture is cut in two along the blow ----
+FX_DRAW.tvCut = (f, k) => {
+  const S = snapshot();
+  const open = k < 0.08 ? easeOut(k / 0.08) : k < 0.62 ? 1 : 1 - easeOutBack(Math.min(1, (k - 0.62) / 0.38));
+  const ux = Math.cos(f.rot), uy = Math.sin(f.rot), nx = -uy, ny = ux, R = 600;
+  const slide = 10 * open, gap = 2.5 * Math.max(0, open), seed = Math.floor(performance.now() / 40);
+  rect(-OX, 0, VW, H, '#000');
+  // static in the gap
+  for (let i = 0; i < 70; i++) {
+    const q = (hash(i * 3 + seed) - 0.5) * R, o = (hash(i * 7 + seed) - 0.5) * gap * 2;
+    px(f.p.x + ux * q + nx * o, f.p.y + uy * q + ny * o, hash(i + seed) > 0.5 ? CRT : '#ffffff');
+  }
+  for (const s of [1, -1]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(f.p.x - ux * R, f.p.y - uy * R); ctx.lineTo(f.p.x + ux * R, f.p.y + uy * R);
+    ctx.lineTo(f.p.x + ux * R + nx * s * R, f.p.y + uy * R + ny * s * R); ctx.lineTo(f.p.x - ux * R + nx * s * R, f.p.y - uy * R + ny * s * R);
+    ctx.closePath(); ctx.clip();
+    ctx.translate(ux * slide * s + nx * s * gap, uy * slide * s + ny * s * gap);
+    blitSnap(S, -OX, 0, VW, H, -OX, 0);
+    // a phosphor ghost of the half, as if the beam lost its aim
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22 * Math.max(0, open);
+    blitSnap(S, -OX, 0, VW, H, -OX + 2 * s, 0);
+    ctx.restore();
+  }
+  // bright edges along the cut
+  ctx.globalAlpha = Math.max(0, Math.min(1, open));
+  for (const s of [1, -1]) {
+    const ox = ux * slide * s + nx * s * gap, oy = uy * slide * s + ny * s * gap;
+    line(f.p.x - ux * 400 + ox, f.p.y - uy * 400 + oy, f.p.x + ux * 400 + ox, f.p.y + uy * 400 + oy, s > 0 ? '#ffffff' : CRT, 1);
+  }
+  // torn scanlines: bands of the picture shoved sideways
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 7; i++) {
+    const y = 24 + hash(i * 5 + seed) * 108, h = 1 + Math.floor(hash(i * 9 + seed) * 4), dx = (hash(i * 13 + seed) - 0.5) * 28 * Math.max(0, open);
+    blitSnap(S, -OX, y, VW, h, -OX + dx, y);
+  }
+};
+// ...and its ending: the set switches off into a line, a dot, then dark
+FX_DRAW.tvOff = (f, k) => {
+  const S = snapshot(), cy = 79, now = performance.now();
+  rect(-OX, 0, VW, H, '#000');
+  const on = k > 0.8 ? easeOut((k - 0.8) / 0.2) : 0;
+  if (k < 0.22 || on > 0) {
+    const q = on > 0 ? on : 1 - easeIn(k / 0.22), h = Math.max(1, H * q), y = cy - h * (cy / H);
+    blitSnap(S, -OX, 0, VW, H, -OX, y, VW, h);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - q) * 0.8;
+    rect(-OX, y, VW, Math.max(1, h), '#c8ffe0');
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  } else if (k < 0.42) {
+    const q = easeIn((k - 0.22) / 0.2), w = Math.max(2, VW * (1 - q));
+    light(160, cy, 20 + w * 0.3, 8, CRT, 0.5, 3);
+    rect(160 - w / 2, cy, w, 1, '#ffffff');
+  } else if (k < 0.55) {
+    const q = (k - 0.42) / 0.13;
+    light(160, cy, 2 + 10 * (1 - q), 2 + 10 * (1 - q), CRT, 0.6 * (1 - q), 3);
+    ctx.globalAlpha = 1 - q; rect(159, cy - 1, 2, 2, '#ffffff'); ctx.globalAlpha = 1;
+  } else if (Math.floor(now / 260) % 2) txt('SIN SEÑAL', 160, cy + 3, '#1f6a44', 10, 'center');
+};
+
+// ---- the electric whip: lightning from above, arcs along the floor ----
+FX_DRAW.skyBolt = (f, k) => {
+  if (k > 0.15 && Math.floor(k * 12) % 3 === 1) return;   // it flickers
+  const seed = Math.floor(performance.now() / 45), fade = 1 - easeIn(k), n = 12, pts = [];
+  for (let i = 0; i <= n; i++) pts.push([f.x + (i && i < n ? (hash(i * 7 + seed) - 0.5) * 16 : 0), f.top + (f.y - f.top) * (i / n)]);
+  const op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter';
+  for (const [w, col, al] of [[7, f.col, 0.35], [3.5, f.col, 0.8], [1.4, '#ffffff', 1]]) {
+    ctx.globalAlpha = al * fade; ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke();
+  }
+  ctx.lineWidth = 1; ctx.strokeStyle = f.col;
+  for (let b = 0; b < 4; b++) {
+    let [x, y] = pts[2 + Math.floor(hash(b * 3 + seed) * (n - 4))];
+    const s = hash(b * 5 + seed) > 0.5 ? 1 : -1;
+    ctx.globalAlpha = 0.8 * fade; ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 0; j < 4; j++) { x += s * (4 + hash(b * 11 + j + seed) * 8); y += 4 + hash(b * 13 + j + seed) * 8; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = op;
+  light(f.x, f.y, 44, 14, f.col, 0.6 * fade, 4);
+  light(f.x, f.top + 30, 30, 40, f.col, 0.3 * fade, 3);
+  ctx.globalAlpha = 1;
+};
+FX_DRAW.floorArcs = (f, k) => {
+  const seed = Math.floor(performance.now() / 50), reach = easeOut(Math.min(1, k / 0.6)) * 170, fade = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+  for (const s of [-1, 1]) {
+    for (let r = 0; r < 2; r++) {
+      let x = f.x, y = f.y;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * (r ? 0.5 : 0.9);
+      ctx.strokeStyle = r ? '#ffffff' : f.col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let j = 0; (x - f.x) * s < reach && j < 40; j++) { x += s * (5 + hash(j * 3 + r + seed) * 6); y = f.y - hash(j * 7 + r * 5 + seed) * 4; ctx.lineTo(x, y); }
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (reach > 4) light(f.x + s * reach, f.y - 2, 8, 6, f.col, 0.6 * fade, 2);
+  }
+  ctx.globalAlpha = 1;
+};
+// the lights stutter as the strike lands
+FX_DRAW.powerFlicker = (f, k) => {
+  const a = [0, 0.7, 0, 0.5, 0.15, 0.6, 0, 0][Math.min(7, Math.floor(k * 8))] * (CFG.softFlash ? 0.45 : 1);
+  if (a) { ctx.globalAlpha = a; rect(-OX, 0, VW, H, '#02030a'); ctx.globalAlpha = 1; }
+};
+// ...and its ending: a power cut, the dead line crackling in the dark
+FX_DRAW.blackout = (f, k) => {
+  const now = performance.now();
+  let a;
+  if (k < 0.25) a = CFG.softFlash ? Math.min(1, 0.4 + k * 2.4) : [0.55, 0.1, 0.8, 0.3, 0.95, 1][Math.min(5, Math.floor(k / 0.25 * 6))];
+  else if (k < 0.8) a = 1;
+  else { const q = (k - 0.8) / 0.2; a = q < 0.3 ? 1 - q : q < 0.45 ? 0.9 : 1 - easeOut(q); }
+  ctx.globalAlpha = a; rect(-OX, 0, VW, H, '#02030a'); ctx.globalAlpha = 1;
+  if (k > 0.2 && k < 0.85) {
+    const seed = Math.floor(now / 70);
+    for (let i = 0; i < 3; i++) {
+      if (hash(i * 17 + seed) < 0.55) continue;
+      let x = -OX + hash(i * 5 + seed) * VW, y = 30 + hash(i * 3 + seed) * 90;
+      for (let j = 0; j < 6; j++) {
+        const x2 = x + (hash(i * 31 + j + seed) - 0.5) * 18, y2 = y + 3 + hash(i * 37 + j + seed) * 7;
+        line(x, y, x2, y2, j % 2 ? '#ffffff' : ELEC, 1); x = x2; y = y2;
+      }
+      light(x, y, 10, 10, ELEC, 0.4, 2);
+    }
+  }
+};
+
+// ---- the soda gun: a geyser bursts from the ground, drops hit the lens ----
+FX_DRAW.geyser = (f, k) => {
+  const now = performance.now();
+  const rise = easeOut(Math.min(1, k / 0.22)), fall = k > 0.55 ? easeIn((k - 0.55) / 0.45) : 0;
+  const top = f.y - 190 * rise + 210 * fall, wd = (12 + 6 * rise) * (1 - fall * 0.7);
+  if (top >= f.y - 2) return;
+  const a0 = 1 - fall * 0.5;
+  for (let y = Math.floor(top); y < f.y; y += 2) {
+    const q = (y - top) / (f.y - top), w = wd * (0.55 + q * 0.6) + Math.sin(y / 5 + now / 40) * 2;
+    ctx.globalAlpha = a0 * 0.75; rect(f.x - w / 2, y, w, 2, '#4ad8ff');
+    ctx.globalAlpha = a0 * 0.9; rect(f.x - w * 0.18 + Math.sin(y / 7 + now / 60) * 1.5, y, w * 0.36, 2, '#c8f8ff');
+  }
+  ctx.globalAlpha = a0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.6;
+  for (let i = 0; i < 18; i++) {
+    const q = (hash(i * 3) + now / 900) % 1, y = top + (f.y - top) * q, s = i % 2 ? 1 : -1;
+    const x = f.x + s * (wd * (0.3 + q * 0.3) + hash(i * 5) * 3);
+    ctx.beginPath(); ctx.arc(x, y, 0.8 + hash(i * 7) * 1.4, 0, TAU); ctx.stroke();
+  }
+  if (fall < 0.9) for (let i = 0; i < 7; i++) {
+    const an = Math.PI + (i / 6) * Math.PI, r = wd * 0.7;
+    disc(f.x + Math.cos(an) * r, top + 2 + Math.sin(an) * r * 0.4 + Math.sin(now / 80 + i) * 1.5, 3 + (i % 3), i % 2 ? '#ffffff' : '#c8f8ff');
+  }
+  ctx.globalAlpha = a0 * 0.8; ctx.strokeStyle = '#c8f8ff'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(f.x, f.y, 14 + k * 50, 3 + k * 6, 0, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = 1;
+  light(f.x, top + 20, 30, 40, '#4ad8ff', 0.3 * a0, 3);
+};
+FX_DRAW.lensDrops = (f, k) => {
+  const n = f.n || 7;
+  for (let i = 0; i < n; i++) {
+    const t0 = hash(i * 3 + f.seed) * 0.25, q = (k - t0) / (1 - t0);
+    if (q <= 0) continue;
+    const x = -OX + 20 + hash(i * 7 + f.seed) * (VW - 40), y0 = 30 + hash(i * 11 + f.seed) * 80;
+    const r = 3 + hash(i * 13 + f.seed) * 5, y = y0 + easeIn(q) * 14 * (r / 5);
+    const al = (q < 0.08 ? q / 0.08 : 1) * (q > 0.75 ? 1 - (q - 0.75) / 0.25 : 1);
+    ctx.globalAlpha = al * 0.25; rect(x - r * 0.3, y0, r * 0.6, y - y0, '#c8f8ff');
+    ctx.globalAlpha = al * 0.35; disc(x, y, r, '#0a3a4a');
+    ctx.globalAlpha = al * 0.55; disc(x + r * 0.2, y + r * 0.25, r * 0.7, '#4ad8ff');
+    ctx.globalAlpha = al * 0.9; ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
+    px(x - r * 0.45, y - r * 0.45, '#ffffff');
+  }
+  ctx.globalAlpha = 1;
+};
+// ...and its ending: foam rises from below, swallows the view, drains away
+FX_DRAW.foamFlood = (f, k) => {
+  const now = performance.now();
+  const up = k < 0.35 ? easeInOut(k / 0.35) : k < 0.62 ? 1 : 1 - easeIn((k - 0.62) / 0.38);
+  const lvl = H + 14 - up * (H + 34);
+  if (lvl >= H + 10) return;
+  rect(-OX, lvl, VW, H - lvl + 10, '#eafcff');
+  ctx.strokeStyle = '#9adcec'; ctx.lineWidth = 0.7;
+  for (let i = 0; i < 60; i++) {
+    const r = 1 + hash(i * 7) * 3.5, y = H - ((now * (0.015 + hash(i * 5) * 0.03) + hash(i * 11) * 200) % 200);
+    if (y < lvl + r + 6) continue;
+    const x = -OX + hash(i * 13) * VW + Math.sin(now / 250 + i) * 2;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    if (r > 2.5) px(x - 1, y - 1, '#ffffff');
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = -OX + (i / 25) * VW + Math.sin(now / 300 + i) * 3, r = 5 + hash(i * 3) * 8, y = lvl + 2 + Math.sin(now / 200 + i * 2) * 1.5;
+    disc(x, y, r, i % 3 ? '#eafcff' : '#ffffff');
+    ctx.strokeStyle = '#a8e8f4'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  }
+};
+
+// ---- the soda rocket: a can-shaped blast, its pull tab flying off ----
+FX_DRAW.canBlast = (f, k) => {
+  const g = easeOut(Math.min(1, k / 0.3)), fade = 1 - easeIn(k);
+  for (let i = 0; i < 3; i++) {
+    const q = Math.max(0, Math.min(1, (k - i * 0.1) / 0.6));
+    if (q <= 0 || q >= 1) continue;
+    ctx.globalAlpha = (1 - q) * 0.8; ctx.strokeStyle = i ? f.col : '#ffffff'; ctx.lineWidth = 1.5 - i * 0.3;
+    ctx.beginPath(); ctx.ellipse(f.x, f.floor, 10 + q * 140, 2 + q * 14, 0, 0, TAU); ctx.stroke();
+  }
+  const op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.5 * fade; disc(f.x, f.y, 8 + g * 46, f.col);
+  ctx.globalAlpha = 0.8 * fade; disc(f.x, f.y, Math.max(1, 4 + g * 24 * (1 - k)), '#ffffff');
+  ctx.globalCompositeOperation = op;
+  light(f.x, f.y, 90 * g, 60 * g, f.col, 0.5 * fade, 4);
+  // the pull tab of the can, spinning away up high
+  const tx = f.x - f.dir * k * 70, ty = f.y - Math.sin(Math.min(1, k * 1.2) * Math.PI) * 90 - k * 10;
+  ctx.save(); ctx.translate(tx, ty); ctx.rotate(k * 14);
+  ctx.globalAlpha = Math.min(1, (1 - k) * 3);
+  ctx.fillStyle = '#d8dde2';
+  ctx.beginPath(); ctx.ellipse(0, 0, 6, 4, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(5, 0, 3, 2.4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#16121a';
+  ctx.beginPath(); ctx.ellipse(-1.5, 0, 2.6, 1.8, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(1, -3, 2, 1);
+  ctx.restore(); ctx.globalAlpha = 1;
+};
+// ...and its ending: a cloud of foam billows out of the blast over the view
+FX_DRAW.foamCloud = (f, k) => {
+  const p = f.p || { x: 160, y: 80 };
+  const grow = k < 0.38 ? easeOut(k / 0.38) : 1, clear = k > 0.62 ? easeIn((k - 0.62) / 0.38) : 0, a0 = 1 - clear;
+  ctx.globalAlpha = a0 * Math.max(0, (grow - 0.55) / 0.45);
+  rect(-OX, 0, VW, H, '#d8f4fc');
+  for (let i = 0; i < 36; i++) {
+    const an = hash(i * 3) * TAU, d = Math.sqrt(hash(i * 7)) * 240 * grow;
+    const x = p.x + Math.cos(an) * d, y = p.y + Math.sin(an) * d * 0.6 - clear * 40 * (0.5 + hash(i));
+    const r = (14 + hash(i * 11) * 26) * (0.35 + grow * 0.65) * (1 + clear * 0.3);
+    ctx.globalAlpha = a0;
+    disc(x, y + r * 0.18, r, '#a8dcea');
+    disc(x, y, r, i % 4 ? '#e4f8ff' : '#ffffff');
+  }
+  ctx.globalAlpha = 1;
+};
+FX_SCREEN.add('tvCut'); FX_SCREEN.add('tvOff'); FX_SCREEN.add('powerFlicker'); FX_SCREEN.add('blackout');
+FX_SCREEN.add('lensDrops'); FX_SCREEN.add('foamFlood'); FX_SCREEN.add('foamCloud');
+// the verse, as film subtitles in the lower letterbox bar, and the
+// fade to white at the end
+function drawAwakenOverlay(C, k, now) {
+  const A = C.aw;
+  if (!A) return;
+  if (A.white > 0.01) { ctx.globalAlpha = Math.min(1, A.white) * k; rect(-OX, 0, VW, H, '#f6f3ea'); ctx.globalAlpha = 1; }
+}
+function drawAwakenSub(C, k, now, y) {
+  const A = C.aw;
+  if (!A || !A.sub) return;
+  const e = now - A.sub.at;
+  const al = Math.min(1, e / 260) * k;
+  if (al <= 0) return;
+  ctx.font = '10px VT323, monospace';
+  const size = ctx.measureText(A.sub.text).width > VW - 24 ? 8 : 10;
+  const rise = (1 - easeOut(Math.min(1, e / 260))) * 2;
+  ctx.globalAlpha = al;
+  txt(A.sub.text, 161, y + rise + 1, '#000000', size, 'center');
+  txt(A.sub.text, 160, y + rise, mixHex('#ffffff', C.col, 0.35), size, 'center');
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
 }
 
 async function egoCinematic(s, T, stats) {
@@ -700,6 +1214,8 @@ async function egoCinematic(s, T, stats) {
       dealtSoFar = upTo;
       impactAt(mc, Math.min(4, p), o);
       c.camKick(1 + p * 0.6, o.camDy || 0);
+      // the last blow is the signature strike
+      if (hitN === marks.length && !o.quiet) awakenStrike(c, mc.c);
       if (window._cineProbe) window._cineProbe.push({ w: w.id, u: U.id, n: hitN, at: Math.round((handW(a).x - c.front().x) * dir), tip: CP.trailOn ? Math.round((wpnW(a, ...CP.trailOn.pt).x - c.front().x) * dir) : null });
       if (roll > 0) {
         const dealt = resolveHit(T, roll, stats, U);
@@ -724,24 +1240,55 @@ async function egoCinematic(s, T, stats) {
   const t0 = performance.now();
   cineReset();
   CP.floor = Math.max(a.y, ta.y) + 1;
-  CB.cine = { w, col, stage: w.stage || w.id, start: t0, cx: (a.x + ta.x) / 2, cy: mc.c.y, ids: T2 ? [U.id, T.id, T2.id] : [U.id, T.id] };
+  const AW = AWAKEN[`${w.id}:${U.id}`] || AWAKEN[w.id] || AWAKEN._default;
+  const A = { rays: 0, aura: 0, white: 0, sub: null };
+  CB.cine = { w, col, stage: w.stage || w.id, start: t0, cx: (a.x + ta.x) / 2, cy: mc.c.y, ids: T2 ? [U.id, T.id, T2.id] : [U.id, T.id], aw: A, mote: AW.mote };
+  const say = (i) => { A.sub = AW.lines[i] ? { text: AW.lines[i], at: performance.now() } : null; };
   fx('cineLayer', 0, 0, 60000);
+  // 1) the awakening: the stage rises behind a sunburst, the camera closes
+  //    in on the wielder and the weapon drinks in light until it glints
+  SFX.play('awaken');
+  tween(A, { rays: 1 }, 700, easeOut);
+  c.f({ pose: AW.pose, tilt: 0, ms: 220 });
+  const ch = chest(U);
+  camTo({ z: 3, x: ch.x + dir * 8, y: ch.y + 9 }, 560);
+  await wait(300);
+  say(0);
+  tween(A, { aura: 1 }, 900);
+  fx('gather', ch.x, ch.y, 1150, { a, col, n: 30, mote: AW.mote });
+  await wait(1150);
+  fx('glint', ch.x, ch.y, 560, { a, col, pt: GLINT_PT[w.kind] || [4, -4], mote: AW.mote });
+  SFX.play('glint');
+  awakenMote(CB.cine, ch.x + dir * 6, ch.y - 4, 8, { spread: 3, speed: 1.4 });
+  await camTo({ z: 3.2, x: ch.x + dir * 8, y: ch.y + 9 }, 140);
+  await wait(380);
+  // 2) the cut-in with the weapon's name
   SFX.play(w.risk === 'ALEPH' ? 'aleph' : 'rare');
-  // 1) the cut-in
-  fx('cutin', 160, 0, 1900, { col, col2: script.band, kind: w.kind, name: w.name.toUpperCase(), risk: w.risk, abno: w.abno,
+  fx('cutin', 160, 0, 1500, { col, col2: script.band, kind: w.kind, name: w.name.toUpperCase(), risk: w.risk, abno: w.abno,
     who: U.name, look: { hat: U.hat, armless: U.armless, bandaged: U.bandaged }, pose: script.cutPose, rot: script.cutRot });
   c.cam(1.3, 300);
-  await wait(1700);
-  // 2) the action
+  await wait(1300);
+  // 3) the action, under the second line of the verse
+  tween(A, { aura: 0.5 }, 300);
+  say(1);
   await c.cam(1.75, 300);
   await script.run(c);
   while (hitN < marks.length) c.hit({ quiet: 1 });   // never leave damage unlanded
   c.trail(null, false);
-  // 3) the closing card, held so the whole finisher lasts at least 7 seconds
+  // 4) the aftermath: the camera pulls back wide, the sunburst settles and
+  //    the last line comes on a fade to white
+  await wait(260);
+  camTo({ z: 1.12, x: (a.x + (a.ox || 0) + ta.x + (ta.ox || 0)) / 2, y: camY(U, T) }, 700);
+  tween(A, { aura: 0, rays: 0.7 }, 700);
+  await wait(450);
+  say(2);
+  await (ENDING[w.id] || ENDING._default)(c, A);
+  // 5) the closing card
   CB.slowUntil = performance.now() + 700;
   fx('finale', 160, 0, 1700, { text: script.name || w.name.toUpperCase(), col, dmg: dealtTotal });
   SFX.play('rare');
-  await wait(Math.max(1500, 7000 - 280 - (performance.now() - t0)));
+  await wait(1500);
+  A.sub = null;
   CB.cine.out = performance.now();
   tween(ta, { ox: 0, oy: 0, tilt: 0, sq: 0 }, 300, easeInOut);
   if (ta2) tween(ta2, { ox: 0, oy: 0, tilt: 0, sq: 0 }, 300, easeInOut);
