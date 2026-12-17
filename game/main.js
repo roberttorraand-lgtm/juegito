@@ -858,7 +858,8 @@ const LAST_FACE = {}, TURN_AT = {};
 // A ribbon left by the tip of the baton (or the fist) on fast swings: the
 // last few tip positions, tapered and fading, in the colour of the move.
 function swingTrail(a, V, now) {
-  const tip = a._batTip || a._hand;
+  // the baton has its own smear (moves.js batTrail): only fists get this one
+  const tip = a.item === 'baton' || a._batTip ? null : a._hand;
   const H_ = a._trail || (a._trail = []);
   if (!a.atk || !tip || CB.instant) { H_.length = 0; return; }
   H_.push({ x: a.x + (V.ox || 0) + tip.x, y: a.y + (V.oy || 0) + tip.y, t: now });
@@ -945,10 +946,11 @@ function render(t) {
       const look = S ? { face: S.fs < 0 ? -1 : 1, ego: a.ego ? { ...a.ego, rot: S.rot } : null, smooth: true } : null;
       const base = () => (enemyDraw ? enemyDraw(a.x, a.y, a, t) : figure(a.x, a.y, { ...a, ...look, talk, flash, tint: a._tint, poseData: a._pNow, _src: a }, t));
       // combat animation offsets: ox/oy move, tilt rotates and sq squashes around the feet
+      const jit = (a._vibUntil || 0) > now ? Math.sin(now / 13) * (1 + (a._vibAmp || 1) * 0.6) : 0;
       const posed = () => {
-        if (!V.ox && !V.oy && !V.tilt && !a.sq && fsK === 1) return base();
+        if (!V.ox && !V.oy && !V.tilt && !a.sq && fsK === 1 && !jit) return base();
         ctx.save();
-        ctx.translate(a.x + (V.ox || 0), a.y + (V.oy || 0));
+        ctx.translate(a.x + (V.ox || 0) + jit, a.y + (V.oy || 0));
         if (V.tilt) ctx.rotate(V.tilt);
         if (a.sq) ctx.scale(1 + a.sq, 1 - a.sq);
         if (fsK !== 1) ctx.scale(fsK, 1);          // turning round: the body narrows, flips, widens

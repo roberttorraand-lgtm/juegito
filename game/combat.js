@@ -907,8 +907,9 @@ async function recoilAnim(T, from, dmg = 0) {
   a.poseMs = 70;
   a.pose = T.kind ? null : 'hurt';
   a.flashUntil = performance.now() + 90;
-  await tween(a, { ox: dir * (heavy ? 12 : 7), oy: heavy ? -4 : -1, tilt: -(heavy ? 0.24 : 0.14) * dir, sq: -0.06 }, 70);
-  await tween(a, { oy: 0, sq: 0.08 }, 80, easeIn);
+  // the body gives along the blow (squashed wide), then rebounds tall
+  await tween(a, { ox: dir * (heavy ? 12 : 7), oy: heavy ? -4 : -1, tilt: -(heavy ? 0.24 : 0.14) * dir, sq: heavy ? 0.16 : 0.1 }, 70);
+  await tween(a, { oy: 0, sq: -0.07 }, 80, easeIn);
   if (heavy) { dust(T, 5, -dir); if (!T.kind) { a.pose = 'land'; await wait(60); } }
   a.poseMs = null;
   a.pose = null;

@@ -607,7 +607,13 @@ async function playMove(U, T, frames, c) {
   const main = hitAt >= 0 ? frames.slice(0, hitAt + 1) : frames;
   a.after = hitAt >= 0 ? frames.slice(hitAt + 1) : [];
   a.afterBase = base;
-  for (const fr of main) await playFrame(U, a, fr, base, c);
+  // the wind-up right before the impact holds a little longer, so the blow
+  // reads: a clear "load", then the snap
+  for (let i = 0; i < main.length; i++) {
+    let fr = main[i];
+    if (hitAt >= 1 && i === hitAt - 1) fr = { ...fr, ms: Math.round((fr.ms ?? 60) * 1.35) };
+    await playFrame(U, a, fr, base, c);
+  }
 }
 async function playFrame(U, a, fr, base, c) {
   if (fr.pose !== undefined) {
@@ -637,7 +643,13 @@ async function playFrame(U, a, fr, base, c) {
   if (fr.fx && actorOf(c.U) && actorOf(c.T)) { c.c = chest(c.T); c.h = handOf(c.U, c.dir); c.f = feet(c.T); fr.fx(c); }
   if (fr.ghost) setTimeout(() => { if (a.ghosts) a.ghosts = null; }, 110);
   await wait(ms - mv);
-  if (fr.hit) await wait(Math.min(110, fr.stop ?? (40 + c.power * 20)));   // hit-stop
+  if (fr.hit) {
+    const stop = Math.min(110, fr.stop ?? (40 + c.power * 20));
+    // the one who is hit trembles through the hit-stop (Limbus style)
+    const ta = actorOf(c.T);
+    if (ta && c.T !== c.U && !CB.instant) { ta._vibUntil = performance.now() + stop + 70; ta._vibAmp = c.power; }
+    await wait(stop);   // hit-stop
+  }
 }
 function handOf(U, dir) {
   const a = actorOf(U), s = (U.scale || 1) * (U.hat === 'cap' ? 0.86 : 1);
@@ -677,5 +689,13 @@ async function settleMove(u, chain) {
   a.poseMs = null;
   a.pose = null;
   a.ghosts = null;
-  await tween(a, { ox: 0, oy: 0, tilt: 0, sq: 0 }, 220, easeOutBack);
+  if (Math.abs(a.ox || 0) > 8 && !CB.instant) {
+    // a hop back to the starting spot, landing with a small give
+    await Promise.all([
+      tween(a, { ox: 0, tilt: 0 }, 260, easeOutBack),
+      tween(a, { oy: -4, sq: -0.05 }, 110, easeOut).then(() => tween(a, { oy: 0, sq: 0.08 }, 120, easeIn)),
+    ]);
+    dust(u, 2);
+    await tween(a, { sq: 0 }, 110, easeOutBack);
+  } else await tween(a, { ox: 0, oy: 0, tilt: 0, sq: 0 }, 220, easeOutBack);
 }
