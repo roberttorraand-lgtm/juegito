@@ -302,6 +302,11 @@ function figure(x, y, o, t) {
     o._src._hand = { x: (hand[0] - X0) * sc, y: (hand[1] - Y0) * sc, f, sc };
     o._src._back = { x: ((f > 0 ? armL : armR)[0] - X0) * sc, y: ((f > 0 ? armL : armR)[1] - Y0) * sc };
   }
+  // a weapon carried on the back, behind the body (slung: its kind)
+  if (o.slung === 'mimicry' && !o.tint) {
+    ctx.save(); ctx.translate(sx - f * 4, sh - 5); if (f < 0) ctx.scale(-1, 1); ctx.rotate(-1.2);
+    drawMimicry('bare', 1.1, true); ctx.restore();
+  }
   for (const [col, extra] of o.flash ? [['#ffffff', 1], ['#ffd0d0', 0]] : o.tint ? [[o.tint, 0]] : [[FIG.edge, 1], [FIG.body, 0]]) {
     const th = 2 + extra * 2;
     disc(hx, hy, 5 + extra, col);
@@ -339,6 +344,10 @@ function figure(x, y, o, t) {
     for (const ex of [1, 3]) for (let j = 0; j < 3; j++) if ((j + k) % 4 !== 3) mpx(ex, j + 1, '#6ab4ff');
     if (k === 0) mpx(4, 4, '#6ab4ff');
   }
+  if (o.slung === 'mimicry' && !o.tint) {
+    // the tendon is the strap: shoulder to the opposite hip, ribbed
+    for (let i = 0; i <= 10; i++) { const k = i / 10; rect(Math.round(sx - f * 2 + f * 8 * k), Math.round(sh - 1 + (hip - sh + 2) * k), 1, 2, i % 2 ? '#9a2a34' : '#4a0c12'); }
+  }
   if (o.bag) {
     // improvised bag of rope and suit cloth: strap across the chest, pouch on the back hip
     // it swings a little behind the walk
@@ -366,7 +375,7 @@ function figure(x, y, o, t) {
     light(gx + f * 3, gy - 3, 6, 6, o.ego.col, 0.18, 2);
     ctx.save(); ctx.translate(gx + f * 3, gy - 3); if (f < 0) ctx.scale(-1, 1);
     if (o.ego.rot) ctx.rotate(o.ego.rot);
-    egoIcon(o.ego.kind, 0, 0, o.ego.s || 0.75, o.ego.col);
+    egoIcon(o.ego.kind, 0, 0, o.ego.s || 0.75, o.ego.col, true);
     ctx.restore();
   } else if (o.item === 'baton') {
     // a self-defence baton: rubber grip in the fist, black shaft pointing forward and down

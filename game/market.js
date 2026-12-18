@@ -172,7 +172,89 @@ function sellWeapon(id) {
 //  Shared drawing
 // ---------------------------------------------------------------------
 // E.G.O weapon icon, centred at (cx, cy), roughly 12*s pixels tall
-function egoIcon(kind, cx, cy, s, col) {
+// The Mimicry Gun (story only), drawn from a hand-made design: a rifle of
+// flesh full of eyes, a mouth with teeth for a muzzle and a ribbed tendon
+// that arches over it, hangs under it when held, and becomes the strap when
+// it is carried on the back. Pixel grids, one character per pixel.
+const MIMI_PAL = { o: '#1a0508', D: '#3a0a0e', d: '#5a1016', m: '#7a1a20', M: '#8a2028', l: '#b83038', h: '#e07070', w: '#ead8c8', p: '#120c10', g: '#c070ff', t: '#f0e6d6', x: '#0c0204', s: '#9a2a34', S: '#4a0c12' };
+const MIMI_GRID = {
+  show: [
+    '..............ooooo...............',
+    '............ooSsSsSoo.............',
+    '..........ooSsdSdSdsSoo...........',
+    '.........oSsdSoooooSSsSo..........',
+    '........osdSdo.....odSSsoo........',
+    '.......oSSdoo.......oodhSho.......',
+    '......osdSo........ohlhllso.......',
+    '.....oSSdo..........oolodsSooooo..',
+    '.ooo.odSo.............oMoSSoMldDo.',
+    'ooooosdooooooooooooooooMoodsMlxxDo',
+    'owpwolhxhllllllllooollllllllMltto.',
+    'olwpwmlMxhoooDDDDwpwmlMmoooMMmxxDo',
+    'odMmdmhxmmwpwhmhdwgwmmMmwpwMdmgxo.',
+    'oddDddDdxhddDddDddDdDDDDDddDdmxxDo',
+    '.oDDDDDDDDDDDDDDDDDDDDDDDDDDdmtto.',
+    '..ooooooooooohwwoooooooooooodmxxDo',
+    '............owphwwo........odmdDo.',
+    '............owwwpwo.........oooo..',
+    '.............oowwwo...............',
+    '...............ooo................',
+  ],
+  held: [
+    '...................ohlhllo........',
+    '....................ooloo...oooo..',
+    '.ooo..................oMo..oMldDo.',
+    'oooooooooooooooooooooooMooooMlxxDo',
+    'owpwolhxhllllllllooollllllllMltto.',
+    'olwpwmlMxhoooDDDDwpwmlMmoooMMmxxDo',
+    'odMmdmhxmmwpwhmhdwgwmmMmwpwMdmgxo.',
+    'oddDddDdxhddDddDddDdDDDDDddDdmxxDo',
+    '.oDDDDdDDDDDDDDDDDDDDDDDDDDSdmtto.',
+    '..ooooSSooooohwwhwwooooooodsdmxxDo',
+    '......osdo..owpwwpwo....oSSodmdDo.',
+    '.......oSSo.owwwwwwo...odso.oooo..',
+    '........osdoooooooo..ooSSo........',
+    '.........oSSdoo....ooSdso.........',
+    '..........osdSdooooSdsSo..........',
+    '...........oSsdSdSdsSso...........',
+    '............ooSsSsSsoo............',
+    '..............oooooo..............',
+  ],
+  bare: [
+    '...................ohlhllo........',
+    '....................ooloo...oooo..',
+    '.ooo..................oMo..oMldDo.',
+    'oooooooooooooooooooooooMooooMlxxDo',
+    'owpwolhxhllllllllooollllllllMltto.',
+    'olwpwmlMxhoooDDDDwpwmlMmoooMMmxxDo',
+    'odMmdmhxmmwpwhmhdwgwmmMmwpwMdmgxo.',
+    'oddDddDdxhddDddDddDdDDDDDddDdmxxDo',
+    '.oDDDDDDDDDDDDDDDDDDDDDDDDDDdmtto.',
+    '..ooooooooooohwwhwwooooooooodmxxDo',
+    '............owpwwpwo.......odmdDo.',
+    '............owwwwwwo........oooo..',
+    '.............oooooo...............',
+  ],
+};
+// grip: where the hand holds it (from the left/top of each grid)
+const MIMI_GRIP = { show: [12, 15], held: [12, 6], bare: [12, 6] };
+const MIMI_SPR = {};
+function mimiSprite(v) {
+  if (MIMI_SPR[v]) return MIMI_SPR[v];
+  const G = MIMI_GRID[v], c = document.createElement('canvas');
+  c.width = G[0].length; c.height = G.length;
+  const g = c.getContext('2d');
+  G.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') { g.fillStyle = MIMI_PAL[row[x]]; g.fillRect(x, y, 1, 1); } });
+  return (MIMI_SPR[v] = c);
+}
+// draws a variant scaled by s around its grip (or its centre)
+function drawMimicry(v, s, centred) {
+  const S = mimiSprite(v), k = s * 0.62;
+  const [gx, gy] = centred ? [S.width / 2, S.height / 2] : MIMI_GRIP[v];
+  ctx.save(); ctx.scale(k, k); ctx.drawImage(S, -gx, -gy); ctx.restore();
+}
+
+function egoIcon(kind, cx, cy, s, col, held) {
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy)); ctx.scale(s, s);
   const D = '#16121a', M = '#8a8a96', H = '#d8d8e0';
@@ -192,17 +274,7 @@ function egoIcon(kind, cx, cy, s, col) {
     rect(-4, -6, 5, 4, '#d8e8f0'); rect(-4, -6, 5, 1, '#ffffff'); rect(-4, -4, 5, 1, '#e04040');
     rect(4, -1, 3, 2, col); px(7, -1, '#ffffff');
   } else if (kind === 'mimicry') {
-    // a long, slim reddish rifle, grown more than built: angled stock, a grip,
-    // a long thin barrel with a front sight, flesh bulging along its sides
-    poly([[-12, -1], [-7, -2], [-7, 1], [-12, 3]], '#5a1016');       // stock
-    px(-12, -1, '#8a2028');
-    rect(-7, -2, 7, 3, '#7a1a20'); rect(-7, -2, 7, 1, '#b83038');    // receiver
-    rect(0, -2, 12, 2, '#8a2028'); rect(0, -2, 12, 1, '#c84048');    // long barrel
-    px(12, -2, '#3a0a0e'); px(10, -3, '#c84048');                    // muzzle and front sight
-    rect(-4, 1, 2, 3, '#4a0c12'); px(-2, 1, '#3a0a0e');              // grip and trigger
-    rect(0, 1, 2, 2, '#5a1016');                                     // short magazine
-    for (const [fx, fy] of [[-5, -3], [2, -3], [6, -3], [-10, 2], [4, 0]]) { rect(fx, fy, 2, 1, '#d86a6a'); px(fx + 1, fy, '#a83a40'); }
-    px(-3, -3, col);                                                 // a faint glow in the flesh
+    drawMimicry(held ? 'held' : 'show', held ? 1 : 1.3, !held);
   } else if (kind === 'rocket') {
     // a launch tube with a WellCheers can loaded in the front, grip and stock
     rect(-7, -3, 12, 4, '#2a5a7a'); rect(-7, -3, 12, 1, '#6ab0d0'); rect(-8, -4, 2, 6, '#1a3a50');
